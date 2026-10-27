@@ -4,7 +4,7 @@ import { getMailboxCounts, getMailboxEmails } from "@/actions/emails/mailbox-act
 import type { MailboxCounts } from "@/lib/email/mailbox-types";
 import type { MailboxEmailsResult } from "@/lib/email/mailbox-types";
 
-/** One round-trip for the emails route: list + folder counts. */
+/** One round-trip for the emails route: list + folder counts (fast local DB query). */
 export async function getMailboxPageData(
   accountId: string,
   viewRaw: string | undefined,

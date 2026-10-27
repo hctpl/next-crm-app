@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import {
   Archive,
@@ -8,6 +9,7 @@ import {
   ChevronLeft,
   Forward,
   MailOpen,
+  Settings,
   Sparkles,
   MoreVertical,
   Reply,
@@ -16,6 +18,8 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+
+import { FeatureEmailSettingsButton } from "@/components/email/FeatureEmailSettingsButton";
 
 import {
   DropdownMenuContent,
@@ -63,6 +67,7 @@ interface MailDisplayProps {
   onBack?: () => void;
   onPatchMail?: (id: string, patch: Partial<Mail>) => void;
   onRemoveMail?: (id: string) => void;
+  onSent?: (sentMail?: any) => void;
 }
 
 export function MailDisplay({
@@ -74,6 +79,7 @@ export function MailDisplay({
   onBack,
   onPatchMail,
   onRemoveMail,
+  onSent,
 }: MailDisplayProps) {
   const [busy, setBusy] = useState(false);
   const [fetchedEmail, setFullEmail] = useState<Awaited<ReturnType<typeof getEmail>> | null>(null);
@@ -170,21 +176,23 @@ export function MailDisplay({
       : undefined;
 
   return (
-    <div className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background">
-      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/40 bg-background px-2 py-2 sm:px-3">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
+      {onBack ? (
+        <div className="flex shrink-0 items-center border-b border-border/40 px-1 py-1 lg:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-9 gap-1 px-2 text-sm"
+            onClick={onBack}
+          >
+            <ChevronLeft className="h-5 w-5" />
+            Back
+          </Button>
+        </div>
+      ) : null}
+      <div className="order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border/40 bg-background px-2 py-2 sm:px-3 lg:order-none lg:border-b lg:border-t-0">
         <div className="flex min-w-0 shrink items-center gap-0.5">
-          {onBack && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mr-1 h-8 gap-1 px-2 text-xs lg:hidden"
-              onClick={onBack}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              Inbox
-            </Button>
-          )}
           {mailboxView === "trash" ? (
             <>
               <Tooltip>
@@ -329,6 +337,7 @@ export function MailDisplay({
                   mode="reply"
                   replyTo={composeMail}
                   initialAiPrompt="Write a professional reply that addresses their message clearly and politely."
+                  onSent={onSent}
                   trigger={
                     <Button
                       variant="ghost"
@@ -351,36 +360,41 @@ export function MailDisplay({
             mailboxAddress={mailboxAddress}
             mode="reply"
             replyTo={composeMail}
+            onSent={onSent}
             trigger={
               <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
                 <Reply className="h-4 w-4" />
               </Button>
             }
           />
-          <ComposeModal
-            accountId={activeAccountId ?? ""}
-            accounts={accounts}
-            mailboxAddress={mailboxAddress}
-            mode="reply-all"
-            replyTo={composeMail}
-            trigger={
-              <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
-                <ReplyAll className="h-4 w-4" />
-              </Button>
-            }
-          />
-          <ComposeModal
-            accountId={activeAccountId ?? ""}
-            accounts={accounts}
-            mailboxAddress={mailboxAddress}
-            mode="forward"
-            replyTo={composeMail}
-            trigger={
-              <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
-                <Forward className="h-4 w-4" />
-              </Button>
-            }
-          />
+          <div className="hidden sm:contents">
+            <ComposeModal
+              accountId={activeAccountId ?? ""}
+              accounts={accounts}
+              mailboxAddress={mailboxAddress}
+              mode="reply-all"
+              replyTo={composeMail}
+              onSent={onSent}
+              trigger={
+                <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
+                  <ReplyAll className="h-4 w-4" />
+                </Button>
+              }
+            />
+            <ComposeModal
+              accountId={activeAccountId ?? ""}
+              accounts={accounts}
+              mailboxAddress={mailboxAddress}
+              mode="forward"
+              replyTo={composeMail}
+              onSent={onSent}
+              trigger={
+                <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
+                  <Forward className="h-4 w-4" />
+                </Button>
+              }
+            />
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail}>
@@ -416,13 +430,21 @@ export function MailDisplay({
                   Report spam
                 </DropdownMenuItem>
               )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/emails/settings?feature=emails" className="flex items-center gap-2">
+                  <Settings className="h-4 w-4" />
+                  <span>Email settings</span>
+                </Link>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <FeatureEmailSettingsButton feature="emails" size="icon" showLabel={false} />
         </div>
       </div>
 
       {mail ? (
-        <div className="flex min-h-0 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {fullEmail ? (
             <>
               <EmailMessageHeader
@@ -474,7 +496,7 @@ export function MailDisplay({
           )}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
           <MailOpen className="h-10 w-10 opacity-30" />
           <p className="text-sm">Select a message</p>
         </div>

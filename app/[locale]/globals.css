@@ -142,11 +142,18 @@
 @layer utilities {
   .app-main-scroll {
     @apply flex min-h-0 w-full flex-1 flex-col overflow-y-auto;
+    padding-bottom: calc(5.4rem + env(safe-area-inset-bottom));
     background: linear-gradient(
       180deg,
       hsl(var(--background) / 0.4) 0%,
       hsl(var(--muted) / 0.35) 100%
     );
+  }
+
+  @media (min-width: 768px) {
+    .app-main-scroll {
+      padding-bottom: 0;
+    }
   }
 
   .app-content-wrap {
@@ -174,6 +181,23 @@
 
   .app-main-scroll:has([data-emails-shell]) {
     @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 767px) {
+    [data-emails-shell] {
+      padding-bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    }
+
+    body[data-email-reading="true"] .mobile-app-dock,
+    body[data-email-reading="true"] .mobile-menu-fab,
+    body[data-email-reading="true"] .mobile-compose-fab {
+      display: none;
+    }
+
+    body[data-email-reading="true"] [data-emails-shell] {
+      padding-bottom: 0;
+    }
   }
 
   .app-content-wrap:has([data-emails-shell]) {
@@ -182,6 +206,16 @@
 
   .emails-shell {
     @apply flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-hidden;
+  }
+
+  @media (max-width: 1023px) {
+    [data-mail-split] {
+      display: none !important;
+    }
+
+    .app-content-wrap:has([data-emails-shell]) {
+      padding: 0;
+    }
   }
 
   [data-emails-shell] [data-group] {
@@ -209,7 +243,7 @@
     line-height: 1.55;
     font-size: clamp(13px, 1.6vw, 15px);
     word-wrap: break-word;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .email-html-body img,
@@ -226,6 +260,66 @@
 
   .app-main-scroll:has([data-emails-shell]) > footer {
     display: none;
+  }
+
+  /* Team chat: same full-height panes as mail. List keeps the dock; an open thread covers it. */
+  body:has([data-chat-shell]),
+  html:has([data-chat-shell]) {
+    overflow: hidden;
+  }
+
+  .group\/sidebar-wrapper:has([data-chat-shell]) {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .group\/sidebar-wrapper:has([data-chat-shell]) > main {
+    @apply flex h-full max-h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  }
+
+  .app-main-scroll:has([data-chat-shell]) {
+    @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+    padding-bottom: 0;
+  }
+
+  .app-main-scroll:has([data-chat-shell]) > footer {
+    display: none;
+  }
+
+  .app-content-wrap:has([data-chat-shell]) {
+    @apply flex min-h-0 max-w-none flex-1 flex-col overflow-hidden p-0 md:px-3 md:py-2;
+  }
+
+  @media (max-width: 767px) {
+    [data-chat-shell] {
+      padding-bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    }
+
+    body[data-chat-reading="true"] .mobile-app-dock,
+    body[data-chat-reading="true"] .mobile-menu-fab {
+      display: none;
+    }
+
+    body[data-chat-reading="true"] [data-chat-shell] {
+      padding-bottom: 0;
+    }
+  }
+
+  .chat-wallpaper {
+    background-color: #efeae2;
+    background-image: radial-gradient(rgba(17, 27, 33, 0.07) 0.7px, transparent 0.7px);
+    background-size: 16px 16px;
+  }
+
+  .chat-wallpaper [data-radix-scroll-area-viewport] > div {
+    display: block !important;
+    min-height: 100%;
+  }
+
+  .dark .chat-wallpaper {
+    background-color: #0b141a;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.05) 0.7px, transparent 0.7px);
   }
 
   .header-icon-btn {

@@ -1611,6 +1611,7 @@ model EmailAccount {
 
   @@index([userId])
   @@index([isActive])
+  @@index([username])
 }
 
 /// Access another person granted on a mailbox. Admins can open every mailbox without a row here.

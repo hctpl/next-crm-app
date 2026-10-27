@@ -1,8 +1,7 @@
 import { cache } from "react";
 import { getSession } from "@/lib/auth-server";
-import { mapLegacyRole } from "@/lib/authz/roles";
 import { prismadb } from "@/lib/prisma";
-import { accessFromDelegatePermission, type DelegatePermission } from "@/lib/email/delegation";
+import { getBootstrapAdminEmail, getBootstrapAdminSeedConfig } from "@/lib/bootstrap-admin-config";
 
 export type MailboxAccessKind = "owner" | "delegate" | "admin";
 
@@ -11,18 +10,60 @@ export type MailboxAccess = {
   mailboxUserId: string;
   accessKind: MailboxAccessKind;
   canSend: boolean;
-  /** owner sends as the mailbox. on_behalf prefixes the From name. */
-  sendStyle: "owner" | "send_as" | "on_behalf";
-  delegatePermission: DelegatePermission | null;
   username: string;
   fromName: string | null;
   label: string;
   sendProvider: import("@prisma/client").EmailSendProvider;
 };
 
-function viewerIsAdmin(sessionRole: unknown): boolean {
-  return mapLegacyRole(sessionRole) === "admin";
+/**
+ * Checks whether a user entity qualifies for elevated (global) mailbox access.
+ * Policy: ONLY ceo@vensailabs.in (or configured bootstrap admin) with the admin role
+ * has access to view/use all company mailboxes.
+ */
+export function isCeoOrSuperAdminUser(
+  user: {
+    email?: string | null;
+    workEmail?: string | null;
+    role?: string | null;
+  } | null | undefined
+): boolean {
+  if (!user || user.role !== "admin") return false;
+
+  const adminWorkEmail = getBootstrapAdminSeedConfig().workEmail.trim().toLowerCase();
+  const adminEmail = getBootstrapAdminEmail().trim().toLowerCase();
+
+  const userEmail = user.email?.trim().toLowerCase();
+  const userWorkEmail = user.workEmail?.trim().toLowerCase();
+
+  const extraSuperAdmins = (process.env.SUPER_ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  return (
+    userEmail === "ceo@vensailabs.in" ||
+    userWorkEmail === "ceo@vensailabs.in" ||
+    userEmail === adminWorkEmail ||
+    userWorkEmail === adminWorkEmail ||
+    userEmail === adminEmail ||
+    userWorkEmail === adminEmail ||
+    (userEmail ? extraSuperAdmins.includes(userEmail) : false) ||
+    (userWorkEmail ? extraSuperAdmins.includes(userWorkEmail) : false)
+  );
 }
+
+/**
+ * Cached per-request check for elevated mailbox access by userId.
+ */
+export const isMailboxAdmin = cache(async (userId: string): Promise<boolean> => {
+  if (!userId) return false;
+  const user = await prismadb.users.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, workEmail: true, role: true },
+  });
+  return isCeoOrSuperAdminUser(user);
+});
 
 async function resolveMailboxAccessUncached(accountId: string): Promise<MailboxAccess> {
   const session = await getSession();
@@ -38,55 +79,49 @@ async function resolveMailboxAccessUncached(accountId: string): Promise<MailboxA
       fromName: true,
       label: true,
       sendProvider: true,
+      delegateUserIds: true,
       isActive: true,
-      delegates: {
-        where: { userId: sessionUserId },
-        select: { permission: true },
-        take: 1,
-      },
     },
   });
   if (!account || !account.isActive) throw new Error("Account not found");
 
-  const base = {
-    accountId: account.id,
-    mailboxUserId: account.userId,
-    username: account.username,
-    fromName: account.fromName,
-    label: account.label,
-    sendProvider: account.sendProvider,
-  };
-
   if (account.userId === sessionUserId) {
     return {
-      ...base,
+      accountId: account.id,
+      mailboxUserId: account.userId,
       accessKind: "owner",
       canSend: true,
-      sendStyle: "owner",
-      delegatePermission: null,
+      username: account.username,
+      fromName: account.fromName,
+      label: account.label,
+      sendProvider: account.sendProvider,
     };
   }
 
-  // Admins can open and send from every mailbox without a grant.
-  if (viewerIsAdmin(session.user.role)) {
+  if (account.delegateUserIds.includes(sessionUserId)) {
     return {
-      ...base,
+      accountId: account.id,
+      mailboxUserId: account.userId,
+      accessKind: "delegate",
+      canSend: true,
+      username: account.username,
+      fromName: account.fromName,
+      label: account.label,
+      sendProvider: account.sendProvider,
+    };
+  }
+
+  const elevated = await isMailboxAdmin(sessionUserId);
+  if (elevated) {
+    return {
+      accountId: account.id,
+      mailboxUserId: account.userId,
       accessKind: "admin",
       canSend: true,
-      sendStyle: "send_as",
-      delegatePermission: null,
-    };
-  }
-
-  const grant = account.delegates[0]?.permission;
-  if (grant) {
-    const granted = accessFromDelegatePermission(grant);
-    return {
-      ...base,
-      accessKind: "delegate",
-      canSend: granted.canSend,
-      sendStyle: granted.sendStyle,
-      delegatePermission: grant,
+      username: account.username,
+      fromName: account.fromName,
+      label: account.label,
+      sendProvider: account.sendProvider,
     };
   }
 

@@ -11,8 +11,7 @@ import Container from "../components/ui/Container";
 import EmailsSkeleton from "@/components/skeletons/emails-skeleton";
 import { getSession } from "@/lib/auth-server";
 import { getTranslations } from "next-intl/server";
-import { getAccessibleEmailAccounts, getAdminMailboxById } from "@/actions/emails/accessible-accounts";
-import { mapLegacyRole } from "@/lib/authz/roles";
+import { getAccessibleEmailAccounts } from "@/actions/emails/accessible-accounts";
 import { getMailboxPageData } from "@/actions/emails/mailbox-page";
 import { parseMailboxView } from "@/lib/email/mailbox-views";
 
@@ -26,29 +25,62 @@ const emptyEmailsResult: EmailsListResult = {
   view: "inbox",
 };
 
-const EmailRoute = async ({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    accountId?: string;
-    box?: string;
-    folder?: string;
-    search?: string;
-    page?: string;
-    filter?: string;
-  }>;
-}) => {
-  const session = await getSession();
+type EmailSearchParams = {
+  accountId?: string;
+  box?: string;
+  folder?: string;
+  search?: string;
+  page?: string;
+  filter?: string;
+};
 
-  if (!session) {
-    redirect("/");
+async function loadConnectedAccounts() {
+  try {
+    return await getAccessibleEmailAccounts();
+  } catch (error) {
+    console.error("[EmailRoute] Failed to load email accounts:", error);
+    return [];
   }
+}
 
-  const t = await getTranslations("ModuleMenu");
+async function EmailMailbox({
+  searchParams,
+  isAdmin,
+}: {
+  searchParams: Promise<EmailSearchParams>;
+  isAdmin: boolean;
+}) {
   const params = await searchParams;
+  const requestedAccountId = params.accountId;
+  const mailboxView = parseMailboxView(
+    params.box ?? (params.folder === "SENT" ? "sent" : params.folder?.toLowerCase())
+  );
+  const unreadOnly = params.filter === "unread";
+  const activePage = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
-  const layoutMail = (await cookies()).get("react-resizable-panels:layout:mail");
-  const layoutLegacy = (await cookies()).get("react-resizable-panels:layout");
+  // If requestedAccountId is in searchParams, fetch mailbox data concurrently with accounts & cookies
+  const mailboxPagePromise = requestedAccountId
+    ? getMailboxPageData(
+        requestedAccountId,
+        mailboxView,
+        activePage,
+        params.search,
+        unreadOnly
+      ).catch((err) => {
+        console.error("[EmailRoute] Failed to load mailbox data:", err);
+        return null;
+      })
+    : null;
+
+  const [t, cookieStore, connectedAccounts, initialMailboxData] = await Promise.all([
+    getTranslations("ModuleMenu"),
+    cookies(),
+    loadConnectedAccounts(),
+    mailboxPagePromise,
+  ]);
+
+  const layoutMail = cookieStore.get("react-resizable-panels:layout:mail");
+  const layoutLegacy = cookieStore.get("react-resizable-panels:layout");
 
   const FALLBACK_LAYOUT = [38, 62];
   let validatedLayout: number[] | undefined;
@@ -88,24 +120,7 @@ const EmailRoute = async ({
     }
   }
 
-  const isAdmin = mapLegacyRole(session.user.role) === "admin";
-  let connectedAccounts: any[] = [];
-  try {
-    connectedAccounts = await getAccessibleEmailAccounts();
-    if (
-      isAdmin &&
-      params.accountId &&
-      !connectedAccounts.some((account) => account.id === params.accountId)
-    ) {
-      const opened = await getAdminMailboxById(params.accountId);
-      if (opened) connectedAccounts = [opened, ...connectedAccounts];
-    }
-  } catch (error) {
-    console.error("[EmailRoute] Failed to load email accounts:", error);
-    connectedAccounts = [];
-  }
-
-  if ((!connectedAccounts || connectedAccounts.length === 0) && !isAdmin) {
+  if (!connectedAccounts || connectedAccounts.length === 0) {
     return (
       <Container title={t("emails")} description="Your connected mailboxes">
         <Card className="mx-auto mt-8 max-w-md border-dashed shadow-sm">
@@ -135,7 +150,7 @@ const EmailRoute = async ({
                   Profile → Email accounts
                 </Link>
               </Button>
-              {session.user.role === "admin" && (
+              {isAdmin && (
                 <Button asChild variant="secondary">
                   <Link href="/admin/email-accounts">Admin → Email mailboxes</Link>
                 </Button>
@@ -147,14 +162,12 @@ const EmailRoute = async ({
     );
   }
 
-  const activeAccountId = params.accountId ?? connectedAccounts[0]?.id;
+  const isRequestedValid = Boolean(
+    requestedAccountId && connectedAccounts.some((a) => a.id === requestedAccountId)
+  );
+  const activeAccountId = isRequestedValid ? requestedAccountId : connectedAccounts[0]?.id;
   const activeMailboxAddress =
     connectedAccounts.find((a) => a.id === activeAccountId)?.username ?? "";
-  const mailboxView = parseMailboxView(
-    params.box ?? (params.folder === "SENT" ? "sent" : params.folder?.toLowerCase())
-  );
-  const unreadOnly = params.filter === "unread";
-  const activePage = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
   let emailsResult: EmailsListResult = emptyEmailsResult;
   let mailboxCounts = {
@@ -165,7 +178,10 @@ const EmailRoute = async ({
     archive: 0,
     trash: 0,
   };
-  if (activeAccountId) {
+  if (initialMailboxData && activeAccountId === requestedAccountId) {
+    emailsResult = initialMailboxData.emails;
+    mailboxCounts = initialMailboxData.counts;
+  } else if (activeAccountId) {
     try {
       ({ emails: emailsResult, counts: mailboxCounts } = await getMailboxPageData(
         activeAccountId,
@@ -202,11 +218,34 @@ const EmailRoute = async ({
           totalPages={emailsResult.totalPages}
           total={emailsResult.total}
           defaultLayout={validatedLayout}
-          isAdmin={isAdmin}
         />
       </Suspense>
       </div>
     </div>
+  );
+}
+
+const EmailRoute = async ({
+  searchParams,
+}: {
+  searchParams: Promise<EmailSearchParams>;
+}) => {
+  const session = await getSession();
+
+  if (!session) {
+    redirect("/");
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+          <EmailsSkeleton />
+        </div>
+      }
+    >
+      <EmailMailbox searchParams={searchParams} isAdmin={session.user.role === "admin"} />
+    </Suspense>
   );
 };
 

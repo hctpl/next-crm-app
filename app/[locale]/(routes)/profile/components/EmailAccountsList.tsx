@@ -16,13 +16,6 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -39,6 +32,7 @@ import {
   Plus,
   Trash2,
   User,
+  UserPlus,
   Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -59,20 +53,26 @@ import {
   adminSetEmailAccountActive,
 } from "@/actions/admin/email-accounts";
 import type { getAdminEmailAccounts } from "@/actions/admin/email-accounts";
+import type { MailboxDelegate } from "@/actions/emails/delegates";
 import { MailboxExternalSetupPanel } from "./MailboxExternalSetupPanel";
+import { MailboxShareDialog } from "./MailboxShareDialog";
+import { UserSearchField } from "./UserSearchField";
 
 type ProfileAccount = Awaited<ReturnType<typeof getEmailAccounts>>[number];
 type AdminAccount = Awaited<ReturnType<typeof getAdminEmailAccounts>>[number];
 
-type AssignableUser = { id: string; email: string; name: string | null };
+type ShareTarget = {
+  id: string;
+  label: string;
+  username: string;
+  ownerName?: string | null;
+  ownerId?: string | null;
+  delegates: MailboxDelegate[];
+};
 
 type EmailAccountsListProps =
   | { accounts: ProfileAccount[]; admin?: false }
-  | {
-      accounts: AdminAccount[];
-      admin: true;
-      assignableUsers: AssignableUser[];
-    };
+  | { accounts: AdminAccount[]; admin: true };
 
 function mailboxInitials(label: string) {
   const parts = label.trim().split(/\s+/).filter(Boolean);
@@ -83,12 +83,12 @@ function mailboxInitials(label: string) {
 export function EmailAccountsList(props: EmailAccountsListProps) {
   const { accounts } = props;
   const isAdmin = props.admin === true;
-  const assignableUsers = isAdmin ? props.assignableUsers : [];
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [form, setForm] = useState({ label: "", fromName: "", username: "" });
-  const [assignUserId, setAssignUserId] = useState("");
+  const [assignUser, setAssignUser] = useState<MailboxDelegate | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
 
   const refresh = () => router.refresh();
   const resendAccounts = accounts.filter((a) => a.sendProvider === EmailSendProvider.RESEND);
@@ -106,6 +106,19 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
     else toast.error(result.error ?? "Resend check failed");
   }
 
+  function openShare(acc: ProfileAccount | AdminAccount) {
+    const ownerName = "user" in acc && acc.user ? (acc.user.name ?? acc.user.email) : null;
+    const ownerId = "user" in acc && acc.user ? acc.user.id : "userId" in acc ? acc.userId : null;
+    setShareTarget({
+      id: acc.id,
+      label: acc.label,
+      username: acc.username,
+      ownerName,
+      ownerId,
+      delegates: acc.delegates,
+    });
+  }
+
   async function handleCreate() {
     if (!form.label.trim() || !form.username.trim()) {
       toast.error("Display name and email are required");
@@ -118,17 +131,18 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
       username: form.username.trim(),
     };
     if (isAdmin) {
-      if (!assignUserId) {
+      if (!assignUser) {
         toast.error("Choose a CRM user for this mailbox");
         return;
       }
-      await adminCreateEmailAccount(assignUserId, payload);
+      await adminCreateEmailAccount(assignUser.id, payload);
     } else {
       await createEmailAccount(payload);
     }
     toast.success("Resend mailbox added");
     setOpen(false);
     setForm({ label: "", fromName: "", username: "" });
+    setAssignUser(null);
     refresh();
   }
 
@@ -213,6 +227,19 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
                     {acc.user.name ?? acc.user.email}
                   </p>
                 )}
+                {acc.delegates.length > 0 ? (
+                  <p className="flex items-start gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-medium">
+                    <UserPlus className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Delegated to: {acc.delegates.map((person) => person.name).join(", ")}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="flex items-start gap-1.5 text-xs text-muted-foreground/80">
+                    <UserPlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span>Delegated access: None (click &quot;Delegate Access&quot; to allow a colleague)</span>
+                  </p>
+                )}
                 {acc.lastSyncedAt && (
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -229,7 +256,14 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
               </div>
             </div>
 
-            <DropdownMenu>
+            <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
+              {!legacy && (
+                <Button type="button" variant="outline" className="gap-2 text-xs sm:text-sm font-medium" onClick={() => openShare(acc)}>
+                  <UserPlus className="h-4 w-4 text-primary" />
+                  Delegate Access
+                </Button>
+              )}
+              <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="shrink-0 self-start sm:self-center">
                   <MoreHorizontal className="h-4 w-4" />
@@ -240,6 +274,12 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
                 <DropdownMenuItem onClick={() => handleToggle(acc.id, acc.isActive)}>
                   {acc.isActive ? "Pause mailbox" : "Activate mailbox"}
                 </DropdownMenuItem>
+                {!legacy && (
+                  <DropdownMenuItem onClick={() => openShare(acc)}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Delegate access
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
@@ -249,7 +289,8 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
-            </DropdownMenu>
+              </DropdownMenu>
+            </div>
           </CardContent>
         </Card>
       </li>
@@ -264,7 +305,9 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
             {isAdmin ? "Team mailboxes (Resend)" : "Your mailboxes (Resend)"}
           </h2>
           <p className="text-sm text-muted-foreground">
-            All send and receive traffic uses Resend — no separate mail server required.
+            {isAdmin
+              ? "Create a mailbox, then share it by searching a person's name or email. They can read that inbox and send from it."
+              : "Share a mailbox with a teammate, manager, or anyone else by searching their name or email."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -309,6 +352,22 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
         </ul>
       )}
 
+      {shareTarget && (
+        <MailboxShareDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setShareTarget(null);
+          }}
+          account={shareTarget}
+          delegates={shareTarget.delegates}
+          ownerId={shareTarget.ownerId}
+          onDelegatesChange={(next) => {
+            setShareTarget((current) => (current ? { ...current, delegates: next } : current));
+            refresh();
+          }}
+        />
+      )}
+
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[480px]">
           <DialogHeader className="space-y-1 border-b px-6 py-5 text-left">
@@ -332,18 +391,23 @@ export function EmailAccountsList(props: EmailAccountsListProps) {
             {isAdmin && (
               <div className="space-y-2">
                 <Label>Assign to user</Label>
-                <Select value={assignUserId || undefined} onValueChange={setAssignUserId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select team member…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {assignableUsers.map((u) => (
-                      <SelectItem key={u.id} value={u.id}>
-                        {u.name ? `${u.name} (${u.email})` : u.email}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {assignUser ? (
+                  <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{assignUser.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{assignUser.email}</span>
+                    </span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setAssignUser(null)}>
+                      Change
+                    </Button>
+                  </div>
+                ) : (
+                  <UserSearchField
+                    excludeIds={[]}
+                    onPick={setAssignUser}
+                    placeholder="Search name or email"
+                  />
+                )}
               </div>
             )}
 
