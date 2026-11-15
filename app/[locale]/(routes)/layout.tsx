@@ -21,6 +21,7 @@ import {
   getCachedUserAccessProfile,
 } from "@/lib/server/cached-platform";
 import { getAppName } from "@/lib/app-name";
+import { CrmAssistantProvider } from "@/components/assistant/CrmAssistantProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -135,6 +136,7 @@ export default async function AppLayout({
   return (
     <AvatarProvider initialAvatar={user?.image}>
     <CurrencyProvider initialCurrency={displayCurrency} currencies={currencyList}>
+    <CrmAssistantProvider>
     <SidebarProvider defaultOpen={sidebarOpen}>
       <AppSidebar
         dict={translations}
@@ -173,6 +175,7 @@ export default async function AppLayout({
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </CrmAssistantProvider>
     </CurrencyProvider>
     </AvatarProvider>
   );

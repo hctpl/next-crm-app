@@ -16,6 +16,18 @@ export type ResendSendPayload = {
   attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>;
 };
 
+/** RFC 5322 message ids must be wrapped in angle brackets or some providers drop the reply. */
+export function formatRfcMessageIdHeader(value?: string | null): string | undefined {
+  const bare = value?.trim().replace(/^<|>$/g, "");
+  if (!bare) return undefined;
+  return `<${bare}>`;
+}
+
+function isRetryableSendError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /429|rate limit|timeout|temporar|network|fetch failed|5\d\d|ECONN|ETIMEDOUT/i.test(message);
+}
+
 export function formatResendFromAddress(payload: {
   fromEmail: string;
   fromName?: string | null;
@@ -42,29 +54,43 @@ export async function sendMailViaResend(payload: ResendSendPayload) {
   });
 
   const headers: Record<string, string> = {};
-  if (payload.inReplyTo) headers["In-Reply-To"] = payload.inReplyTo;
-  if (payload.references) headers["References"] = payload.references;
+  const inReplyTo = formatRfcMessageIdHeader(payload.inReplyTo);
+  const references = formatRfcMessageIdHeader(payload.references);
+  if (inReplyTo) headers["In-Reply-To"] = inReplyTo;
+  if (references) headers["References"] = references;
 
-  const result = await resend.emails.send({
-    from,
-    to: payload.to,
-    cc: payload.cc?.length ? payload.cc : undefined,
-    bcc: payload.bcc?.length ? payload.bcc : undefined,
-    subject: payload.subject,
-    text: payload.text,
-    html: payload.html,
-    replyTo: payload.replyTo,
-    headers: Object.keys(headers).length ? headers : undefined,
-    attachments: payload.attachments?.map((a) => ({
-      filename: a.filename,
-      content: a.content,
-      content_type: a.contentType,
-    })),
-  });
+  const replyTo = payload.replyTo?.trim() || payload.fromEmail.trim();
+  let lastError: Error | null = null;
 
-  if (result.error) {
-    throw new Error(result.error.message ?? "Resend failed to send email");
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const result = await resend.emails.send({
+        from,
+        to: payload.to,
+        cc: payload.cc?.length ? payload.cc : undefined,
+        bcc: payload.bcc?.length ? payload.bcc : undefined,
+        subject: payload.subject,
+        text: payload.text || undefined,
+        html: payload.html || undefined,
+        replyTo: replyTo.includes("@") ? replyTo : undefined,
+        headers: Object.keys(headers).length ? headers : undefined,
+        attachments: payload.attachments?.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+          content_type: a.contentType,
+        })),
+      });
+
+      if (result.error) {
+        throw new Error(result.error.message ?? "Resend failed to send email");
+      }
+      return result.data;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Resend failed to send email");
+      if (!isRetryableSendError(lastError) || attempt === 2) throw lastError;
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
   }
 
-  return result.data;
+  throw lastError ?? new Error("Resend failed to send email");
 }
