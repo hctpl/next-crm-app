@@ -6,7 +6,7 @@ import { prismadb } from "@/lib/prisma";
 import { serializeDecimals, serializeDecimalsList } from "@/lib/serialize-decimals";
 import { assertPublicHost, HostNotAllowedError } from "@/lib/net/host-guard";
 import nodemailer from "nodemailer";
-import { EmailFolder, EmailSendProvider } from "@prisma/client";
+import { EmailFolder, EmailSendProvider, Prisma } from "@prisma/client";
 import { sendMailViaResend } from "@/lib/email/resend-mail";
 import { onBehalfFromName } from "@/lib/email/delegation";
 import { resolveMailboxAccess } from "@/lib/email/mailbox-access";
@@ -31,10 +31,11 @@ export async function getEmails(
   search?: string
 ) {
   try {
-    const userId = await requireSession();
+    await requireSession();
+    const access = await resolveMailboxAccess(accountId);
 
     const baseWhere = {
-      userId,
+      userId: access.mailboxUserId,
       emailAccountId: accountId,
       folder,
       isDeleted: false,
@@ -157,6 +158,7 @@ export async function sendEmail(input: SendInput) {
   const sessionUserId = await requireSession();
   const access = await resolveMailboxAccess(input.accountId);
   if (!access.canSend) throw new Error("You cannot send from this mailbox");
+  if (input.to.length === 0) throw new Error("Add at least one recipient");
 
   const account = await prismadb.emailAccount.findUnique({
     where: { id: input.accountId },
@@ -247,9 +249,71 @@ export async function sendEmail(input: SendInput) {
     rfcMessageId = info.messageId ?? `local-${crypto.randomUUID()}@nextcrm`;
   }
 
-  // Write sent message to DB immediately so it appears in Sent view
-  const createdEmail = await prismadb.email.create({
-    data: {
+  // Message already accepted by Resend/SMTP. Saving Sent must not look like a failed send.
+  let createdEmail: Awaited<ReturnType<typeof prismadb.email.create>> | null = null;
+  try {
+    createdEmail = await prismadb.email.create({
+      data: {
+        emailAccountId: input.accountId,
+        userId: access.mailboxUserId,
+        rfcMessageId,
+        folder: EmailFolder.SENT,
+        subject: input.subject,
+        fromName: account.fromName ?? null,
+        fromEmail: account.username,
+        toRecipients: input.to.map((e) => ({ email: e })),
+        ccRecipients: input.cc?.map((e) => ({ email: e })) ?? [],
+        bccRecipients: input.bcc?.map((e) => ({ email: e })) ?? [],
+        bodyText: input.body,
+        bodyHtml: input.bodyHtml ?? null,
+        attachments:
+          input.attachments?.map((a) => ({
+            url: a.url,
+            name: a.name,
+            mime: a.mime,
+          })) ?? [],
+        sentAt: new Date(),
+        isRead: true,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      createdEmail = await prismadb.email.findUnique({
+        where: {
+          emailAccountId_rfcMessageId: {
+            emailAccountId: input.accountId,
+            rfcMessageId,
+          },
+        },
+      });
+    } else {
+      console.error("[sendEmail] Sent copy was not saved:", error);
+    }
+  }
+
+  if (createdEmail) {
+    void inngest.send({ name: "email/link-crm", data: { emailId: createdEmail.id } }).catch(() => {});
+  }
+
+  const userIdsToInvalidate = new Set<string>([
+    sessionUserId,
+    access.mailboxUserId,
+    account.userId,
+    ...(account.delegateUserIds ?? []),
+  ]);
+  await Promise.all(
+    Array.from(userIdsToInvalidate).filter(Boolean).map((uid) =>
+      invalidateMailboxCache(uid, input.accountId)
+    )
+  );
+
+  revalidatePath("/[locale]/(routes)/emails", "page");
+  revalidatePath("/emails");
+
+  if (!createdEmail) {
+    // Provider accepted the message; UI can still close even if Sent row failed.
+    return serializeDecimals({
+      id: `pending-${rfcMessageId}`,
       emailAccountId: input.accountId,
       userId: access.mailboxUserId,
       rfcMessageId,
@@ -270,25 +334,8 @@ export async function sendEmail(input: SendInput) {
         })) ?? [],
       sentAt: new Date(),
       isRead: true,
-    },
-  });
-
-  void inngest.send({ name: "email/link-crm", data: { emailId: createdEmail.id } }).catch(() => {});
-
-  const userIdsToInvalidate = new Set<string>([
-    sessionUserId,
-    access.mailboxUserId,
-    account.userId,
-    ...(account.delegateUserIds ?? []),
-  ]);
-  await Promise.all(
-    Array.from(userIdsToInvalidate).filter(Boolean).map((uid) =>
-      invalidateMailboxCache(uid, input.accountId)
-    )
-  );
-
-  revalidatePath("/[locale]/(routes)/emails", "page");
-  revalidatePath("/emails");
+    });
+  }
 
   return serializeDecimals(createdEmail);
 }

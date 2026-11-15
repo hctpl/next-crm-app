@@ -6,7 +6,10 @@ import { prismadb } from "@/lib/prisma";
 import { ac, admin, manager, trainee, user } from "@/lib/auth-permissions";
 import { newUserNotify } from "@/lib/new-user-notify";
 import { OTP_EXPIRES_SECONDS, sendOtpEmail } from "@/lib/auth-otp-mail";
-import { getBetterAuthTrustedOrigins } from "@/lib/auth-base-url";
+import {
+  getBetterAuthTrustedOrigins,
+  getRequestTrustedOrigins,
+} from "@/lib/auth-base-url";
 import { getBootstrapAdminEmail } from "@/lib/bootstrap-admin-config";
 
 const googleClientId = process.env.GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
@@ -24,7 +27,10 @@ export const auth = betterAuth({
   database: prismaAdapter(prismadb, { provider: "postgresql" }),
   secret: process.env.BETTER_AUTH_SECRET || "default-secret-key-change-me",
   baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-  trustedOrigins: getBetterAuthTrustedOrigins(),
+  trustedOrigins: async (request) => [
+    ...getBetterAuthTrustedOrigins(),
+    ...getRequestTrustedOrigins(request),
+  ],
   advanced: {
     database: {
       generateId: "uuid",

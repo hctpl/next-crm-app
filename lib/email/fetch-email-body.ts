@@ -13,6 +13,7 @@ export async function fetchAndPersistEmailBody(emailId: string): Promise<boolean
       id: true,
       imapUid: true,
       rfcMessageId: true,
+      resendReceivingId: true,
       folder: true,
       bodyText: true,
       bodyHtml: true,
@@ -22,7 +23,7 @@ export async function fetchAndPersistEmailBody(emailId: string): Promise<boolean
   if (!email) return false;
   if (email.bodyText || email.bodyHtml) return true;
 
-  const resendId = resendReceivingIdFromRfc(email.rfcMessageId);
+  const resendId = email.resendReceivingId || resendReceivingIdFromRfc(email.rfcMessageId);
   if (resendId) {
     const payload = await fetchResendReceivedEmail(resendId);
     if (!payload.text && !payload.html) return false;

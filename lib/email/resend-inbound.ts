@@ -21,9 +21,21 @@ export type ResendReceivedEmail = {
 
 export function normalizeEmailAddress(raw?: string | null): string {
   if (!raw || typeof raw !== "string") return "";
-  const trimmed = raw.trim();
+  const trimmed = raw.trim().replace(/\s*\([^)]*\)\s*$/, "");
   const angle = trimmed.match(/<([^>]+)>/);
   return (angle?.[1] ?? trimmed).toLowerCase();
+}
+
+/** user+tag@domain and user@domain are the same mailbox for delivery. */
+export function expandAddressAliases(addresses: string[]): string[] {
+  const set = new Set<string>();
+  for (const raw of addresses) {
+    const email = normalizeEmailAddress(raw);
+    if (!email.includes("@")) continue;
+    set.add(email);
+    set.add(email.replace(/\+[^@]*@/, "@"));
+  }
+  return Array.from(set);
 }
 
 export function parseFromField(from?: string | null): { fromName: string | null; fromEmail: string | null } {
@@ -112,7 +124,7 @@ export async function findResendMailboxesForRecipients(
 ): Promise<ResendMailboxMatch[]> {
   if (recipientAddresses.length === 0) return [];
 
-  const wantedList = Array.from(new Set(recipientAddresses.map((r) => normalizeEmailAddress(r)).filter(Boolean)));
+  const wantedList = expandAddressAliases(recipientAddresses);
   const wanted = new Set(wantedList);
   const accountSelect = {
     id: true,
@@ -161,11 +173,11 @@ export async function findResendMailboxesForRecipients(
   const seenAccountIds = new Set<string>();
 
   for (const account of accounts) {
-    const mailboxAddresses = [
-      normalizeEmailAddress(account.username),
-      account.user?.workEmail ? normalizeEmailAddress(account.user.workEmail) : null,
-      account.user?.email ? normalizeEmailAddress(account.user.email) : null,
-    ].filter(Boolean) as string[];
+    const mailboxAddresses = expandAddressAliases(
+      [account.username, account.user?.workEmail, account.user?.email].filter(
+        (value): value is string => Boolean(value)
+      )
+    );
 
     for (const addr of mailboxAddresses) {
       if (wanted.has(addr) && !seenAccountIds.has(account.id)) {
@@ -228,6 +240,21 @@ async function storeInboundForMailbox(
   });
 
   if (existing) {
+    const current = await prismadb.email.findUnique({
+      where: { id: existing.id },
+      select: { bodyText: true, bodyHtml: true, resendReceivingId: true },
+    });
+    const fillBody = Boolean(current && !current.bodyText && !current.bodyHtml && (payload.text || payload.html));
+    if (fillBody || !current?.resendReceivingId) {
+      await prismadb.email.update({
+        where: { id: existing.id },
+        data: {
+          ...(fillBody ? { bodyText: payload.text ?? null, bodyHtml: payload.html ?? null } : {}),
+          resendReceivingId: current?.resendReceivingId || payload.id,
+        },
+      });
+      if (fillBody) await invalidateMailboxCache(account.userId, account.id);
+    }
     await prismadb.emailAccount.update({
       where: { id: account.id },
       data: { lastSyncedAt: new Date() },
@@ -240,6 +267,7 @@ async function storeInboundForMailbox(
       emailAccountId: account.id,
       userId: account.userId,
       rfcMessageId,
+      resendReceivingId: payload.id,
       folder: EmailFolder.INBOX,
       subject: payload.subject ?? null,
       fromName,

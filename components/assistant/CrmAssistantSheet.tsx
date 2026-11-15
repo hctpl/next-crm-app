@@ -18,8 +18,8 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
+import { useAssistant } from "@/components/assistant/assistant-context";
 import { cn } from "@/lib/utils";
 
 type ChatLine = { role: "user" | "assistant"; content: string };
@@ -52,10 +52,28 @@ const WELCOME: ChatLine = {
     "I can open compose with a full AI draft, start a team DM, or navigate the app. Try a quick action below, or attach a screenshot for Gemini to analyze (free tier).",
 };
 
-export function CrmAssistantSheet() {
+/** Top bar control — opens the assistant on every authenticated page. */
+export function CrmAssistantTrigger() {
+  const { setOpen } = useAssistant();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="header-icon-btn"
+      aria-label="VenSai AI assistant"
+      title="AI assistant — email, chat, navigation, images"
+      onClick={() => setOpen(true)}
+    >
+      <Sparkles className="h-[1.15rem] w-[1.15rem]" />
+    </Button>
+  );
+}
+
+export function CrmAssistantPanel() {
   const router = useRouter();
   const pathname = usePathname();
-  const [open, setOpen] = React.useState(false);
+  const { open, setOpen } = useAssistant();
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
@@ -182,18 +200,11 @@ export function CrmAssistantSheet() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="header-icon-btn"
-          aria-label="VenSai AI assistant"
-          title="AI assistant — email, chat, images"
-        >
-          <Sparkles className="h-[1.15rem] w-[1.15rem]" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="right" className="flex w-full flex-col sm:max-w-md">
+      <SheetContent
+        side="right"
+        className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md md:max-w-lg [&>button]:right-3 [&>button]:top-3"
+      >
+        <div className="flex min-h-0 flex-1 flex-col px-6 pb-6 pt-6">
         <SheetHeader className="text-left">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -307,7 +318,13 @@ export function CrmAssistantSheet() {
             </Button>
           </div>
         </div>
+        </div>
       </SheetContent>
     </Sheet>
   );
+}
+
+/** @deprecated Use CrmAssistantTrigger + CrmAssistantProvider */
+export function CrmAssistantSheet() {
+  return <CrmAssistantTrigger />;
 }

@@ -9,12 +9,7 @@ import { HeaderMailButton } from "./HeaderMailButton";
 import { HeaderNotifications } from "./HeaderNotifications";
 import { HeaderChatPanel } from "./HeaderChatPanel";
 import { HeaderProfileMenu } from "./HeaderProfileMenu";
-
-const CrmAssistantSheet = dynamic(
-  () =>
-    import("@/components/assistant/CrmAssistantSheet").then((m) => m.CrmAssistantSheet),
-  { ssr: false, loading: () => null }
-);
+import { CrmAssistantTrigger } from "@/components/assistant/CrmAssistantSheet";
 
 const FulltextSearch = dynamic(() => import("./FulltextSearch"), {
   ssr: false,
@@ -89,9 +84,7 @@ export function HeaderLive({ user, initialLive }: Props) {
       </div>
 
       <div className={`${searchOpen ? "hidden sm:flex" : "flex"} shrink-0 items-center gap-0.5 rounded-2xl border border-border/50 bg-muted/25 p-0.5 sm:gap-1 sm:p-1`}>
-        <div className="hidden sm:flex">
-          <CrmAssistantSheet />
-        </div>
+        <CrmAssistantTrigger />
         <HeaderMailButton unreadCount={live.emailUnreadCount} />
         <HeaderChatPanel unreadCount={live.chatUnreadCount} />
         <HeaderNotifications totalCount={live.notificationCount} items={live.items} />
