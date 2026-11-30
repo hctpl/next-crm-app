@@ -36,7 +36,11 @@ async function finishLogin() {
   window.location.assign(postLoginPath(locale, user ?? {}));
 }
 
-export function LoginComponent() {
+type LoginComponentProps = {
+  compact?: boolean;
+};
+
+export function LoginComponent({ compact = false }: LoginComponentProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState<Step>("email");
   const [emailAuthMode, setEmailAuthMode] = useState<EmailAuthMode>("password");
@@ -138,18 +142,24 @@ export function LoginComponent() {
   };
 
   return (
-    <Card className="my-5 w-full max-w-[336px] border-slate-800 bg-[#111827] text-white shadow-2xl">
-      <CardHeader className="space-y-1 pb-4">
-        <CardTitle className="text-2xl">
+    <Card
+      className={
+        compact
+          ? "w-full max-w-[380px] border-slate-800/90 bg-[#111827]/95 text-white shadow-xl shadow-black/30 backdrop-blur-sm"
+          : "w-full max-w-[400px] border-slate-800/90 bg-[#111827]/95 text-white shadow-2xl shadow-black/40 backdrop-blur-sm"
+      }
+    >
+      <CardHeader className={compact ? "space-y-0.5 pb-2 pt-4" : "space-y-1 pb-4"}>
+        <CardTitle className={compact ? "text-xl" : "text-2xl"}>
           {step === "otp" ? "Check your email" : "Login"}
         </CardTitle>
-        <CardDescription className="text-slate-400">
+        <CardDescription className={compact ? "text-xs text-slate-400" : "text-slate-400"}>
           {step === "otp"
             ? "Enter the code we sent you"
             : "Choose your sign-in method"}
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 pb-7">
+      <CardContent className={compact ? "grid gap-3 pb-4" : "grid gap-4 pb-7"}>
         {step === "email" && (
           <div className="grid gap-3">
             <div className="flex gap-2 rounded-md bg-[#080e1c] p-1">

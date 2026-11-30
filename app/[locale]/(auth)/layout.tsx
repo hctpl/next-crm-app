@@ -20,8 +20,13 @@ export async function generateMetadata(props: Props) {
 
 const AuthLayout = async ({ children }: { children: React.ReactNode }) => {
   return (
-    <div className="flex min-h-screen w-full flex-col bg-[#070d1b] text-white">
-      <div className="flex min-h-screen w-full flex-1 overflow-hidden">{children}</div>
+    <div
+      data-auth-shell
+      className="flex min-h-dvh w-full flex-col bg-[#040814] text-white lg:h-dvh lg:max-h-dvh lg:overflow-hidden"
+    >
+      <div className="flex min-h-0 w-full flex-1 lg:h-full lg:overflow-hidden">
+        {children}
+      </div>
     </div>
   );
 };
