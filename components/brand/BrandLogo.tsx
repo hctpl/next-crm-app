@@ -8,13 +8,14 @@ type Props = {
   size?: "sm" | "md" | "lg";
   showWordmark?: boolean;
   className?: string;
+  /** @deprecated Prefer showWordmark={false} — logo image includes HCTPL wordmark. */
   subtitle?: "workspace" | "tagline" | "none";
 };
 
 const sizes = {
-  sm: { box: "h-8 w-8", text: "text-sm" },
-  md: { box: "h-10 w-10", text: "text-base" },
-  lg: { box: "h-16 w-16", text: "text-xl" },
+  sm: { box: "h-9 w-9", wide: "h-9 w-28", text: "text-sm" },
+  md: { box: "h-10 w-10", wide: "h-10 w-32", text: "text-base" },
+  lg: { box: "h-14 w-14", wide: "h-24 w-56", text: "text-xl" },
 };
 
 export function BrandLogo({
@@ -25,40 +26,39 @@ export function BrandLogo({
 }: Props) {
   const s = sizes[size];
   const product = getProductName();
+  const useWideLogo = showWordmark === false || subtitle === "tagline";
 
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <div
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-full bg-background ring-1 ring-border/70 shadow-sm",
-          s.box
+          "relative shrink-0 overflow-hidden bg-transparent",
+          useWideLogo ? cn("rounded-lg", s.wide) : cn("rounded-lg ring-1 ring-border/70", s.box)
         )}
       >
         <Image
           src={VENSAI_BRAND.logoPath}
-          alt={VENSAI_BRAND.companyName}
+          alt={`${VENSAI_BRAND.companyName} — ${VENSAI_BRAND.legalName}`}
           fill
-          className="object-cover"
-          sizes={size === "lg" ? "64px" : size === "sm" ? "32px" : "40px"}
+          className="object-contain object-left"
+          sizes={useWideLogo ? (size === "lg" ? "224px" : "128px") : "40px"}
           priority
           unoptimized
         />
       </div>
-      {showWordmark && (
+      {showWordmark && subtitle !== "tagline" && (
         <div className="min-w-0">
           {subtitle === "workspace" && (
-            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-              Workspace
-            </p>
+            <>
+              <p className={cn("font-semibold tracking-tight text-foreground", s.text)}>
+                {VENSAI_BRAND.companyName}
+              </p>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                {VENSAI_BRAND.legalName}
+              </p>
+              <p className="sr-only">{product}</p>
+            </>
           )}
-          {subtitle === "tagline" && (
-            <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              {VENSAI_BRAND.companyName}
-            </p>
-          )}
-          <p className={cn("font-semibold tracking-tight text-foreground", s.text)}>
-            {subtitle === "tagline" ? VENSAI_BRAND.tagline : product}
-          </p>
         </div>
       )}
     </div>

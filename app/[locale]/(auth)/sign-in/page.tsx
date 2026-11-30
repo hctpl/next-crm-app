@@ -12,7 +12,7 @@ const SignInPage = async () => {
       style={{ backgroundColor: VENSAI_BRAND.colors.navy }}
     >
       <div className="flex flex-1 flex-col items-center px-6 pb-16 pt-16 sm:pt-24">
-        <BrandLogo size="lg" subtitle="tagline" className="mb-10" />
+        <BrandLogo size="lg" showWordmark={false} className="mb-10" />
         <p className="mb-2 text-center text-sm font-medium uppercase tracking-[0.2em] text-sky-400/90">
           Sign in
         </p>
@@ -26,8 +26,7 @@ const SignInPage = async () => {
           {VENSAI_BRAND.companyName} · v{version}
         </span>
         <span>
-          Powered by <strong className="text-slate-300">{VENSAI_BRAND.legalName}</strong> · Built
-          with Next.js
+          <strong className="text-slate-300">{VENSAI_BRAND.legalName}</strong> · Built with Next.js
         </span>
       </footer>
     </main>

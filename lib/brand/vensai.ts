@@ -1,13 +1,13 @@
 import { getAppName } from "@/lib/app-name";
 
-/** VenSai Labs brand tokens — single source for CRM, email, and AI-generated content. */
+/** HCTPL brand tokens — single source for CRM, email, and AI-generated content. */
 export const VENSAI_BRAND = {
-  companyName: "VenSai Labs",
-  legalName: "Vijetha Softwares Pvt. Ltd.",
-  tagline: "Freelance talent. Real solutions.",
+  companyName: "HCTPL",
+  legalName: "Hari Cornucopia Tech Pvt.Ltd",
+  tagline: "Hari Cornucopia Tech Pvt.Ltd",
   servicesLine: "Build · Design · Automate · Scale",
-  website: "https://vensailabs.in",
-  logoPath: "/images/vensai-labs-logo.jpg",
+  website: "https://hctpl.net",
+  logoPath: "/images/hctpl-logo.png",
   colors: {
     primary: "#0ea5e9",
     primaryDark: "#0284c7",
@@ -33,19 +33,19 @@ export function getBrandLogoUrl(): string {
   const base =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
     process.env.NEXT_PUBLIC_BRAND_LOGO_URL?.replace(/\/$/, "") ||
-    "https://crm.vensailabs.in";
+    "https://mail.hctpl.net";
   return `${base}${VENSAI_BRAND.logoPath}`;
 }
 
 /** Plain-text signature block (mailbox / compose). */
 export function getDefaultEmailSignaturePlain(senderName?: string): string {
-  const name = senderName?.trim() || "VenSai Labs Team";
+  const name = senderName?.trim() || "HCTPL Team";
   return `${name}\n${VENSAI_BRAND.companyName}\n${VENSAI_BRAND.tagline}\n${VENSAI_BRAND.website}`;
 }
 
 /** Inline HTML signature for marketing / transactional footers. */
 export function getDefaultEmailSignatureHtml(senderName?: string): string {
-  const name = senderName?.trim() || "VenSai Labs Team";
+  const name = senderName?.trim() || "HCTPL Team";
   const { companyName, tagline, website, colors } = VENSAI_BRAND;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;font-family:${VENSAI_BRAND.email.fontFamily};">
 <tr><td style="padding-top:16px;border-top:1px solid ${colors.border};">

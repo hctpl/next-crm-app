@@ -22,13 +22,13 @@ export async function GET(request: Request) {
     const hasTitle = searchParams.has("title");
     const title = hasTitle
       ? searchParams.get("title")?.slice(0, 200)
-      : "VenSai CRM";
+      : process.env.NEXT_PUBLIC_APP_NAME?.trim() || "HCTPL CRM";
 
     const hasDescription = searchParams.has("description");
 
     const description = hasDescription
       ? searchParams.get("description")?.slice(0, 200)
-      : "VenSai CRM — sales, projects, and team collaboration.";
+      : "HCTPL CRM — sales, projects, and team collaboration.";
 
     return new ImageResponse(
       (

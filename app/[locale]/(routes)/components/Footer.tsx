@@ -1,6 +1,7 @@
 import Link from "next/link";
 import packageJson from "@/package.json";
 import { VENSAI_BRAND } from "@/lib/brand/vensai";
+import { getAppName } from "@/lib/app-name";
 
 const appVersion = packageJson.version;
 const nextVersion =
@@ -17,7 +18,7 @@ const Footer = () => {
         href="/"
         className="font-medium text-foreground/70 transition-colors hover:text-primary"
       >
-        VenSai CRM <span className="font-normal text-muted-foreground">v{appVersion}</span>
+        {getAppName()} <span className="font-normal text-muted-foreground">v{appVersion}</span>
       </Link>
       <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center sm:justify-end">
         <span className="hidden sm:inline">{VENSAI_BRAND.legalName}</span>
