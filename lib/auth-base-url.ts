@@ -67,7 +67,8 @@ export function getBetterAuthTrustedOrigins(): string[] {
  * When the browser posts to the same host it loaded (e.g. democrm.vensailabs.in),
  * trust that origin even if BETTER_AUTH_URL still points at another alias.
  */
-function resolveBrowserOrigin(request: Request): string | null {
+function resolveBrowserOrigin(request: Request | undefined): string | null {
+  if (!request?.headers) return null;
   const raw = request.headers.get("origin")?.trim();
   if (raw && raw !== "null") return raw;
   const referer = request.headers.get("referer")?.trim();
@@ -79,7 +80,9 @@ function resolveBrowserOrigin(request: Request): string | null {
   }
 }
 
-export function getRequestTrustedOrigins(request: Request): string[] {
+export function getRequestTrustedOrigins(request?: Request): string[] {
+  if (!request?.headers) return [];
+
   const originHeader = resolveBrowserOrigin(request);
   if (!originHeader) return [];
 
