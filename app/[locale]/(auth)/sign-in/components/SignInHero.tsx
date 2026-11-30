@@ -80,7 +80,7 @@ export function SignInHero({ className }: Props) {
       {/* Center brand showcase */}
       <div className="relative z-10 my-auto flex flex-col items-center py-4 text-center">
         {/* Centered HCTPL Logo with subtle concentric radar rings */}
-        <div className="relative mb-6 flex h-44 w-44 items-center justify-center sm:h-52 sm:w-52">
+        <div className="relative mb-6 flex h-52 w-52 items-center justify-center sm:h-60 sm:w-60">
           {/* Outer slow-rotating ring with subtle glowing nodes */}
           <div
             className="sign-in-ring-spin pointer-events-none absolute inset-0 rounded-full border border-sky-400/15"
@@ -92,24 +92,24 @@ export function SignInHero({ className }: Props) {
 
           {/* Inner counter-rotating dashed ring */}
           <div
-            className="sign-in-ring-spin-reverse pointer-events-none absolute inset-5 rounded-full border border-dashed border-sky-300/15"
+            className="sign-in-ring-spin-reverse pointer-events-none absolute inset-4 rounded-full border border-dashed border-sky-300/15"
             aria-hidden
           />
 
           {/* Soft halo directly behind logo */}
           <div
-            className="pointer-events-none absolute inset-10 rounded-full bg-sky-500/15 blur-xl"
+            className="pointer-events-none absolute inset-8 rounded-full bg-sky-500/15 blur-xl"
             aria-hidden
           />
 
           {/* Crisp centered logo */}
-          <div className="sign-in-logo-float relative z-10 h-24 w-24 sm:h-28 sm:w-28">
+          <div className="sign-in-logo-float relative z-10 h-48 w-48 sm:h-56 sm:w-56">
             <Image
               src={VENSAI_BRAND.logoPath}
               alt={`${VENSAI_BRAND.companyName} logo`}
               fill
               className="object-contain object-center drop-shadow-[0_10px_28px_rgba(14,165,233,0.45)]"
-              sizes="128px"
+              sizes="224px"
               priority
               unoptimized
             />

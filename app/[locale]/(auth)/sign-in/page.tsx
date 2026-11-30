@@ -18,13 +18,13 @@ const SignInPage = async () => {
         />
 
         <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 sm:px-10">
-          <div className="relative mb-5 h-16 w-16 lg:hidden">
+          <div className="relative mb-5 h-24 w-24 lg:hidden">
             <Image
               src={VENSAI_BRAND.logoPath}
               alt={`${VENSAI_BRAND.companyName} logo`}
               fill
               className="object-contain object-center"
-              sizes="64px"
+              sizes="96px"
               priority
               unoptimized
             />
