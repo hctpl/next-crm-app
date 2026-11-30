@@ -6,34 +6,28 @@ import Imap from "imap";
 import { connectImap, fetchHeaders, type ParsedHeader } from "@/inngest/lib/imap-utils";
 import {
   capImapUids,
-  EMAIL_FIRST_SYNC_SINCE_MS,
   EMAIL_INITIAL_IMPORT_MAX,
   EMAIL_SYNC_BATCH_MAX,
+  nextBackfillBefore,
+  selectBackfillUids,
+  watermarkAfterFetch,
 } from "@/lib/email/sync-limits";
 import { syncResendInbound } from "@/lib/email/resend-inbound";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 
 const LINK_CRM_FANOUT_CHUNK = 40;
 
-async function searchFolder(
+async function searchUidRange(
   imap: Imap,
   folderName: string,
-  lastUid: number
-): Promise<{ uids: number[]; highestUid: number }> {
+  range: string
+): Promise<number[]> {
   return new Promise((resolve, reject) => {
     imap.openBox(folderName, true, (err) => {
       if (err) return reject(err);
-
-      const criteria: unknown[] =
-        lastUid > 0
-          ? [["UID", `${lastUid + 1}:*`]]
-          : [["SINCE", new Date(Date.now() - EMAIL_FIRST_SYNC_SINCE_MS)]];
-
-      imap.search(criteria, (searchErr, uids) => {
+      imap.search([["UID", range]], (searchErr, uids) => {
         if (searchErr) return reject(searchErr);
-        const validUids = uids ?? [];
-        const highest = validUids.length > 0 ? validUids.reduce((a, b) => Math.max(a, b), lastUid) : lastUid;
-        imap.closeBox(() => resolve({ uids: validUids, highestUid: highest }));
+        imap.closeBox(() => resolve(uids ?? []));
       });
     });
   });
@@ -64,55 +58,90 @@ export const emailSyncAccount = inngest.createFunction(
     }
 
     const sentFolder = account.sentFolderName || "Sent";
+    const inboxLast = account.inboxLastUid ?? 0;
+    const sentLast = account.sentLastUid ?? 0;
+    const inboxBackfillStart =
+      account.inboxBackfillBefore == null ? inboxLast : account.inboxBackfillBefore;
+    const sentBackfillStart = account.sentBackfillBefore == null ? sentLast : account.sentBackfillBefore;
 
     // Step: search for new UIDs in both folders (fast — no body download)
     // Use separate IMAP connections per folder to avoid openBox/closeBox race conditions
-    const { inboxUids, sentUids, newInboxHighest, newSentHighest } = await step.run(
+    const { inboxUids, sentUids, inboxOlderUids, sentOlderUids } = await step.run(
       "search-uids",
       async () => {
         const pwd = decrypt(encryptedPassword);
         const acc = { username: account.username, password: pwd, imapHost: account.imapHost, imapPort: account.imapPort, imapSsl: account.imapSsl, allowSelfSignedTls: account.allowSelfSignedTls };
-        const [inbox, sent] = await Promise.all([
+        const inboxForward = inboxLast > 0 ? `${inboxLast + 1}:*` : "1:*";
+        const sentForward = sentLast > 0 ? `${sentLast + 1}:*` : "1:*";
+        const [inbox, sent, inboxOlder, sentOlder] = await Promise.all([
           connectImap(acc).then(async (imap) => {
-            try { return await searchFolder(imap, "INBOX", account.inboxLastUid ?? 0); }
+            try { return await searchUidRange(imap, "INBOX", inboxForward); }
             finally { imap.end(); }
           }),
           connectImap(acc).then(async (imap) => {
-            try { return await searchFolder(imap, sentFolder, account.sentLastUid ?? 0); }
-            catch (sentErr) {
+            try {
+              return await searchUidRange(imap, sentFolder, sentForward);
+            } catch (sentErr) {
               console.warn(`[email-sync] Could not search sent folder '${sentFolder}':`, sentErr);
-              return { uids: [], highestUid: account.sentLastUid ?? 0 };
+              return [] as number[];
+            } finally {
+              imap.end();
             }
-            finally { imap.end(); }
           }),
+          inboxBackfillStart > 1
+            ? connectImap(acc).then(async (imap) => {
+                try { return await searchUidRange(imap, "INBOX", `1:${inboxBackfillStart - 1}`); }
+                finally { imap.end(); }
+              }).catch((error) => {
+                console.warn("[email-sync] inbox history search failed:", error);
+                return null;
+              })
+            : Promise.resolve([] as number[]),
+          sentBackfillStart > 1
+            ? connectImap(acc).then(async (imap) => {
+                try { return await searchUidRange(imap, sentFolder, `1:${sentBackfillStart - 1}`); }
+                finally { imap.end(); }
+              }).catch((error) => {
+                console.warn("[email-sync] sent history search failed:", error);
+                return null;
+              })
+            : Promise.resolve([] as number[]),
         ]);
         return {
-          inboxUids: inbox.uids,
-          sentUids: sent.uids,
-          newInboxHighest: inbox.highestUid,
-          newSentHighest: sent.highestUid,
+          inboxUids: inbox,
+          sentUids: sent,
+          inboxOlderUids: inboxOlder,
+          sentOlderUids: sentOlder,
         };
       }
     );
 
-    const inboxLast = account.inboxLastUid ?? 0;
-    const sentLast = account.sentLastUid ?? 0;
-    const inboxCap = capImapUids(
+    const inboxForwardCap = capImapUids(
       inboxUids,
       inboxLast,
       inboxLast === 0 ? EMAIL_INITIAL_IMPORT_MAX : EMAIL_SYNC_BATCH_MAX
     );
-    const sentCap = capImapUids(
+    const sentForwardCap = capImapUids(
       sentUids,
       sentLast,
       sentLast === 0 ? EMAIL_INITIAL_IMPORT_MAX : EMAIL_SYNC_BATCH_MAX
     );
+    const inboxOlderCap = selectBackfillUids(inboxOlderUids ?? [], inboxBackfillStart, EMAIL_SYNC_BATCH_MAX);
+    const sentOlderCap = selectBackfillUids(sentOlderUids ?? [], sentBackfillStart, EMAIL_SYNC_BATCH_MAX);
+    const inboxCap = Array.from(new Set([...inboxForwardCap, ...inboxOlderCap]));
+    const sentCap = Array.from(new Set([...sentForwardCap, ...sentOlderCap]));
 
     if (inboxCap.length === 0 && sentCap.length === 0) {
       await step.run("update-synced-at", () =>
         prismadb.emailAccount.update({
           where: { id: accountId },
-          data: { lastSyncedAt: new Date() },
+          data: {
+            lastSyncedAt: new Date(),
+            inboxBackfillBefore:
+              inboxOlderUids === null ? account.inboxBackfillBefore : inboxBackfillStart > 1 ? 0 : account.inboxBackfillBefore,
+            sentBackfillBefore:
+              sentOlderUids === null ? account.sentBackfillBefore : sentBackfillStart > 1 ? 0 : account.sentBackfillBefore,
+          },
         })
       );
       return { synced: 0, newMessages: 0 };
@@ -164,9 +193,10 @@ export const emailSyncAccount = inngest.createFunction(
           where: { id: accountId },
           data: {
             lastSyncedAt: new Date(),
-            inboxLastUid:
-              inboxCap.length > 0 ? Math.max(inboxLast, ...inboxCap) : newInboxHighest,
-            sentLastUid: sentCap.length > 0 ? Math.max(sentLast, ...sentCap) : newSentHighest,
+            inboxLastUid: watermarkAfterFetch(inboxLast, inboxForwardCap, []),
+            sentLastUid: watermarkAfterFetch(sentLast, sentForwardCap, []),
+            inboxBackfillBefore: inboxOlderCap.length > 0 ? nextBackfillBefore(inboxOlderCap) : inboxBackfillStart > 1 ? 0 : account.inboxBackfillBefore,
+            sentBackfillBefore: sentOlderCap.length > 0 ? nextBackfillBefore(sentOlderCap) : sentBackfillStart > 1 ? 0 : account.sentBackfillBefore,
           },
         });
         return [];
@@ -224,9 +254,28 @@ export const emailSyncAccount = inngest.createFunction(
         where: { id: accountId },
         data: {
           lastSyncedAt: new Date(),
-          inboxLastUid:
-            inboxCap.length > 0 ? Math.max(inboxLast, ...inboxCap) : newInboxHighest,
-          sentLastUid: sentCap.length > 0 ? Math.max(sentLast, ...sentCap) : newSentHighest,
+          inboxLastUid: watermarkAfterFetch(
+            inboxLast,
+            inboxForwardCap,
+            inboxHeaders.map((message) => message.uid)
+          ),
+          sentLastUid: watermarkAfterFetch(
+            sentLast,
+            sentForwardCap,
+            sentHeaders.map((message) => message.uid)
+          ),
+          inboxBackfillBefore:
+            inboxOlderCap.length > 0
+              ? nextBackfillBefore(inboxOlderCap)
+              : inboxLast === 0 && inboxForwardCap.length > 0
+                ? nextBackfillBefore(inboxForwardCap)
+                : account.inboxBackfillBefore,
+          sentBackfillBefore:
+            sentOlderCap.length > 0
+              ? nextBackfillBefore(sentOlderCap)
+              : sentLast === 0 && sentForwardCap.length > 0
+                ? nextBackfillBefore(sentForwardCap)
+                : account.sentBackfillBefore,
         },
       });
 
@@ -244,6 +293,21 @@ export const emailSyncAccount = inngest.createFunction(
           }))
         );
       }
+    }
+
+    const moreRemaining =
+      inboxUids.length > inboxForwardCap.length ||
+      sentUids.length > sentForwardCap.length ||
+      (inboxOlderUids?.length ?? 0) > inboxOlderCap.length ||
+      (sentOlderUids?.length ?? 0) > sentOlderCap.length ||
+      (inboxLast === 0 && inboxForwardCap.length > 0 && Math.min(...inboxForwardCap) > 1) ||
+      (sentLast === 0 && sentForwardCap.length > 0 && Math.min(...sentForwardCap) > 1);
+
+    if (moreRemaining) {
+      await step.sendEvent("continue-mailbox-sync", {
+        name: "email/sync-account",
+        data: { accountId },
+      });
     }
 
     return { synced: inboxHeaders.length + sentHeaders.length, newMessages: insertedIds.length };

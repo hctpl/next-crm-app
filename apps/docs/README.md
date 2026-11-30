@@ -11,4 +11,6 @@ pnpm build
 
 Pages live in `content/docs/` as MDX, one folder per audience (`users/`, `admins/`, `developers/`). Each folder's `meta.json` sets the sidebar order.
 
-The site deploys from its own `Dockerfile` in this folder (build context `apps/docs`).
+**Vercel (multi-service):** This app is the `docs` service in the repo-root `vercel.json`. Assign **`docs.nextcrm.app`** (or your docs hostname) to the **docs** service in the Vercel project. The CRM `app` service uses a `DOCS_URL` binding for server-side calls only. Set `NEXT_PUBLIC_DOCS_SITE_URL` on the docs service to that public docs URL.
+
+The site can also deploy from its own `Dockerfile` in this folder (build context `apps/docs`).

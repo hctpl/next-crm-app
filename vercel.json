@@ -1,6 +1,35 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "fluid": true,
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "nextjs",
+      "installCommand": "pnpm install",
+      "buildCommand": "pnpm run build",
+      "ignoreCommand": "if [ -f scripts/vercel-should-build.sh ]; then bash scripts/vercel-should-build.sh; else exit 1; fi",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "docs",
+          "format": "url",
+          "env": "DOCS_URL"
+        }
+      ]
+    },
+    "docs": {
+      "root": "apps/docs",
+      "framework": "nextjs",
+      "installCommand": "pnpm install",
+      "buildCommand": "pnpm run build",
+      "ignoreCommand": "if [ -f scripts/vercel-should-build.sh ]; then bash scripts/vercel-should-build.sh; else exit 1; fi"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "service": "app" }
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -17,6 +46,5 @@
       "path": "/api/cron/exchange-rates",
       "schedule": "0 6 * * *"
     }
-  ],
-  "ignoreCommand": "if [ -f scripts/vercel-should-build.sh ]; then bash scripts/vercel-should-build.sh; elif [ -f ../../scripts/vercel-should-build.sh ]; then bash ../../scripts/vercel-should-build.sh; else exit 1; fi"
+  ]
 }

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Webhook } from "svix";
 import { getResendInboundWebhookSecret } from "@/lib/email/resend-webhook-secret";
-import { inngest } from "@/inngest/client";
-
+import { markInboundResult, rememberInboundEmail } from "@/lib/email/inbound-receipt";
 import { ingestResendInboundEmail } from "@/lib/email/resend-inbound";
+import { inngest } from "@/inngest/client";
 
 type ResendInboundWebhookEvent = {
   type: string;
@@ -86,15 +86,34 @@ export async function POST(req: NextRequest) {
     received_for: event.data?.received_for,
   };
 
-  // 1. Synchronously ingest the inbound email directly so it appears in the inbox immediately
+  // Receipt table is optional until the delivery migration is applied.
+  // Never block inbox delivery on receipt bookkeeping.
+  void rememberInboundEmail(emailId, webhookMeta).catch((err) => {
+    console.warn("[resend-inbound] Could not store the receipt:", err);
+  });
+
+  // Ingest in this request so the inbox updates even when Inngest is down.
   let syncResult: Awaited<ReturnType<typeof ingestResendInboundEmail>> | null = null;
   try {
     syncResult = await ingestResendInboundEmail(emailId, webhookMeta);
+    const skipped = "reason" in syncResult && syncResult.reason === "no_matching_mailbox";
+    void markInboundResult(
+      emailId,
+      skipped ? "skipped" : "stored",
+      skipped ? `No mailbox for ${syncResult.recipients.join(", ")}` : undefined
+    ).catch(() => {});
   } catch (err) {
     console.error(`[resend-inbound] Synchronous ingest failed for ${emailId}:`, err);
+    void markInboundResult(
+      emailId,
+      "failed",
+      err instanceof Error ? err.message : "Inbound ingest failed"
+    ).catch(() => {});
+    // Still return 500 so Resend retries when ingest itself failed.
+    return NextResponse.json({ error: "Could not store the message" }, { status: 500 });
   }
 
-  // 2. Also send Inngest event for background linking / attachments / fan-out
+  // Background fan-out (CRM link / attachments / retry) via Inngest.
   try {
     await inngest.send({
       name: "email/resend-inbound",

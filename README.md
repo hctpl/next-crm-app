@@ -363,13 +363,80 @@ No CORS — intended for backend calls only, not browsers.
    pnpm prisma db seed
    ```
 
-1. Run app on local
+1. **Start local apps / services**
+
+   You need **three** things running for a full local stack: Postgres, Inngest, and the Next.js CRM app. Use **separate terminals**.
+
+   **Option A — recommended (host app + Docker for DB/Inngest)**
+
+   Terminal 1 — Postgres + Inngest (Docker):
 
    ```sh
-   pnpm run dev
+   pnpm inngest:up
    ```
 
-1. http://localhost:3000
+   That starts:
+   - Postgres on `localhost:5433` (`postgresql://nextcrm:nextcrm@localhost:5433/nextcrm`)
+   - Inngest dashboard on http://localhost:8288
+
+   Only Postgres (if Inngest is already up elsewhere):
+
+   ```sh
+   pnpm db:up
+   ```
+
+   Terminal 2 — CRM app:
+
+   ```sh
+   pnpm dev
+   ```
+
+   Open http://localhost:3000
+
+   **Option B — start pieces one by one**
+
+   ```sh
+   pnpm db:up
+   pnpm db:wait
+   pnpm inngest:up
+   pnpm prisma generate
+   pnpm prisma migrate deploy
+   pnpm dev
+   ```
+
+   **Windows (PowerShell) — same commands**
+
+   ```powershell
+   pnpm inngest:up
+   # new terminal
+   pnpm dev
+   ```
+
+   **Stop services**
+
+   ```sh
+   # stop the Next.js app with Ctrl+C in its terminal
+   pnpm inngest:down   # stops Inngest + Postgres from docker-compose.dev.yml
+   # or only Postgres:
+   pnpm db:down
+   ```
+
+   **Useful URLs**
+
+   | App / service | URL |
+   |---------------|-----|
+   | CRM (Next.js) | http://localhost:3000 |
+   | Inngest dashboard | http://localhost:8288 |
+   | Postgres | `localhost:5433` (user/pass/db: `nextcrm`) |
+
+   > Point `DATABASE_URL` in `.env` / `.env.local` at the Docker Postgres URL above when using `pnpm db:up` / `pnpm inngest:up`.
+   > Set `INNGEST_DEV=1` in `.env.local` so background jobs (email sync, inbound, etc.) talk to the local Inngest server.
+
+   **Production-style local run** (after `pnpm build`):
+
+   ```sh
+   pnpm start
+   ```
 
 </details>
 

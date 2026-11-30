@@ -149,9 +149,11 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
     setMounted(true);
   }, []);
 
+  const sendableAccounts = (accounts ?? []).filter((a) => a.canSend !== false);
   const sendFromAccount =
-    accounts.find((a) => a.id === sendFromAccountId) ??
-    accounts.find((a) => a.id === accountId);
+    sendableAccounts.find((a) => a.id === sendFromAccountId) ??
+    sendableAccounts.find((a) => a.id === accountId) ??
+    (accounts ?? []).find((a) => a.id === accountId);
   const effectiveMailboxAddress = sendFromAccount?.username ?? mailboxAddress;
 
   useEffect(() => {
@@ -361,9 +363,7 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
             {needsSource && !sourceReady && (
               <p className="text-sm text-muted-foreground">Loading message… ready in a moment.</p>
             )}
-
-            {/* Send as Account Selector */}
-            {accounts.length > 1 && (
+            {sendableAccounts.length > 1 && (
               <div className="flex items-center gap-2 border-b border-border/40 pb-2 text-xs">
                 <span className="w-12 shrink-0 font-medium text-muted-foreground">From</span>
                 <div className="flex-1 min-w-0">
@@ -372,12 +372,14 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
                       <SelectValue placeholder="Choose mailbox" />
                     </SelectTrigger>
                     <SelectContent>
-                      {accounts.map((a) => (
+                      {sendableAccounts.map((a) => (
                         <SelectItem key={a.id} value={a.id} className="text-xs">
                           {a.label} ({a.username})
-                          {a.accessKind && a.accessKind !== "owner"
-                            ? ` — ${a.accessKind === "delegate" ? "delegated" : "team"}`
-                            : ""}
+                          {a.sendStyle === "on_behalf"
+                            ? " — on behalf"
+                            : a.accessKind && a.accessKind !== "owner"
+                              ? " — send as"
+                              : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -385,10 +387,15 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
                 </div>
               </div>
             )}
-
-            {sendFromAccount?.accessKind && sendFromAccount.accessKind !== "owner" && (
+            {sendFromAccount?.sendStyle === "on_behalf" && (
               <p className="text-[11px] text-muted-foreground bg-muted/30 px-2 py-1 rounded">
-                Sending on behalf of {sendFromAccount.ownerName ?? sendFromAccount.ownerEmail ?? "mailbox owner"}.
+                Recipients see your name on behalf of{" "}
+                {sendFromAccount.ownerName ?? sendFromAccount.ownerEmail ?? "the mailbox owner"}.
+              </p>
+            )}
+            {sendFromAccount?.sendStyle === "send_as" && sendFromAccount.accessKind !== "owner" && (
+              <p className="text-[11px] text-muted-foreground bg-muted/30 px-2 py-1 rounded">
+                Sending as {sendFromAccount.ownerName ?? sendFromAccount.ownerEmail ?? "the mailbox owner"}.
               </p>
             )}
 
