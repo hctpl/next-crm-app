@@ -102,17 +102,19 @@ export function SignInHero({ className }: Props) {
             aria-hidden
           />
 
-          {/* Crisp centered logo */}
-          <div className="sign-in-logo-float relative z-10 h-48 w-48 sm:h-56 sm:w-56">
-            <Image
-              src={VENSAI_BRAND.logoPath}
-              alt={`${VENSAI_BRAND.companyName} logo`}
-              fill
-              className="object-contain object-center drop-shadow-[0_10px_28px_rgba(14,165,233,0.45)]"
-              sizes="224px"
-              priority
-              unoptimized
-            />
+          {/* Crisp centered logo — fixed in the middle of the rings (no motion) */}
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <div className="relative h-40 w-40 sm:h-48 sm:w-48">
+              <Image
+                src={VENSAI_BRAND.logoPath}
+                alt={`${VENSAI_BRAND.companyName} logo`}
+                fill
+                className="object-contain object-center drop-shadow-[0_10px_28px_rgba(14,165,233,0.45)]"
+                sizes="192px"
+                priority
+                unoptimized
+              />
+            </div>
           </div>
         </div>
 
