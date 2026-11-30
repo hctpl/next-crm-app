@@ -28,27 +28,68 @@ function isRetryableSendError(error: unknown): boolean {
   return /429|rate limit|timeout|temporar|network|fetch failed|5\d\d|ECONN|ETIMEDOUT/i.test(message);
 }
 
+function emailDomain(addr: string): string | null {
+  const at = addr.lastIndexOf("@");
+  if (at <= 0 || at === addr.length - 1) return null;
+  return addr.slice(at + 1).trim().toLowerCase();
+}
+
+/** Domains allowed as Resend From without falling back to RESEND_FROM_EMAIL. */
+function resendVerifiedSendingDomains(): Set<string> {
+  const fromEnv = (process.env.RESEND_VERIFIED_DOMAINS ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  const envFrom = process.env.RESEND_FROM_EMAIL?.trim();
+  const envDomain = envFrom ? emailDomain(envFrom) : null;
+  if (envDomain) fromEnv.push(envDomain);
+  return new Set(fromEnv);
+}
+
+/**
+ * Mailbox usernames are often @hctpl.net while Resend only has vensailabs.in verified.
+ * Uses RESEND_FROM_EMAIL for the From header and keeps the mailbox on Reply-To.
+ */
+export function resolveResendFromIdentity(mailboxFrom: string): {
+  fromEmail: string;
+  replyTo?: string;
+} {
+  const envFrom = process.env.RESEND_FROM_EMAIL?.trim() ?? "";
+  const mailbox = mailboxFrom.includes("@") ? mailboxFrom.trim() : "";
+
+  if (!mailbox) {
+    if (!envFrom) {
+      throw new Error(
+        "From address is required. Set the mailbox email or RESEND_FROM_EMAIL in your environment."
+      );
+    }
+    return { fromEmail: envFrom };
+  }
+
+  const domain = emailDomain(mailbox);
+  const verified = resendVerifiedSendingDomains();
+  if (domain && verified.size > 0 && !verified.has(domain) && envFrom) {
+    return { fromEmail: envFrom, replyTo: mailbox };
+  }
+
+  return { fromEmail: mailbox };
+}
+
 export function formatResendFromAddress(payload: {
   fromEmail: string;
   fromName?: string | null;
   label?: string;
 }): string {
-  const envFrom = process.env.RESEND_FROM_EMAIL?.trim();
-  const email =
-    payload.fromEmail.includes("@") ? payload.fromEmail.trim() : envFrom ?? "";
-  if (!email) {
-    throw new Error(
-      "From address is required. Set the mailbox email or RESEND_FROM_EMAIL in your environment."
-    );
-  }
+  const { fromEmail } = resolveResendFromIdentity(payload.fromEmail);
   const display = payload.fromName?.trim() || payload.label?.trim();
-  return display ? `${display} <${email}>` : email;
+  return display ? `${display} <${fromEmail}>` : fromEmail;
 }
 
 export async function sendMailViaResend(payload: ResendSendPayload) {
   const resend = await resendHelper();
+  const identity = resolveResendFromIdentity(payload.fromEmail);
   const from = formatResendFromAddress({
-    fromEmail: payload.fromEmail,
+    fromEmail: identity.fromEmail,
     fromName: payload.fromName,
     label: payload.label,
   });
@@ -59,7 +100,8 @@ export async function sendMailViaResend(payload: ResendSendPayload) {
   if (inReplyTo) headers["In-Reply-To"] = inReplyTo;
   if (references) headers["References"] = references;
 
-  const replyTo = payload.replyTo?.trim() || payload.fromEmail.trim();
+  const replyTo =
+    payload.replyTo?.trim() || identity.replyTo?.trim() || payload.fromEmail.trim();
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
