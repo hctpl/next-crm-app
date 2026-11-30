@@ -14,6 +14,7 @@ import { fetchUploadBuffer } from "@/lib/email/fetch-upload-buffer";
 import { inngest } from "@/inngest/client";
 import { revalidatePath } from "next/cache";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
+import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 
 const PAGE_SIZE = 50;
 const MAX_COUNT = 10_000;
@@ -295,11 +296,12 @@ export async function sendEmail(input: SendInput) {
     void inngest.send({ name: "email/link-crm", data: { emailId: createdEmail.id } }).catch(() => {});
   }
 
+  const delegateIds = await getDelegateUserIdsForAccount(account.id);
   const userIdsToInvalidate = new Set<string>([
     sessionUserId,
     access.mailboxUserId,
     account.userId,
-    ...(account.delegateUserIds ?? []),
+    ...delegateIds,
   ]);
   await Promise.all(
     Array.from(userIdsToInvalidate).filter(Boolean).map((uid) =>

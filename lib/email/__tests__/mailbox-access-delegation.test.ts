@@ -98,7 +98,7 @@ describe("resolveMailboxAccess (Delegation & Access Control)", () => {
     fromName: "Akhil",
     label: "Akhil Mail",
     sendProvider: "RESEND" as const,
-    delegateUserIds: [] as string[],
+    delegates: [] as { userId: string }[],
     isActive: true,
   };
 
@@ -109,7 +109,7 @@ describe("resolveMailboxAccess (Delegation & Access Control)", () => {
     fromName: "Colleague",
     label: "Colleague Mail",
     sendProvider: "RESEND" as const,
-    delegateUserIds: [] as string[],
+    delegates: [] as { userId: string }[],
     isActive: true,
   };
 
@@ -140,7 +140,7 @@ describe("resolveMailboxAccess (Delegation & Access Control)", () => {
     mockGetSession.mockResolvedValue({ user: { id: akhilUserId } } as any);
     mockEmailAccountFindUnique.mockResolvedValue({
       ...colleagueMailbox,
-      delegateUserIds: [akhilUserId],
+      delegates: [{ userId: akhilUserId }],
     } as any);
 
     const access = await resolveMailboxAccess("mb-colleague");
@@ -190,7 +190,7 @@ describe("getAccessibleEmailAccounts", () => {
         username: "akhil@vensailabs.in",
         fromName: "Akhil",
         userId: akhilUserId,
-        delegateUserIds: [],
+        delegates: [],
         user: { name: "Akhil", email: "akhil@vensailabs.in" },
       },
       {
@@ -199,7 +199,7 @@ describe("getAccessibleEmailAccounts", () => {
         username: "sales@vensailabs.in",
         fromName: "Sales Team",
         userId: "user-other",
-        delegateUserIds: [akhilUserId],
+        delegates: [{ userId: akhilUserId }],
         user: { name: "Sales Lead", email: "sales@vensailabs.in" },
       },
     ] as any);
@@ -210,7 +210,7 @@ describe("getAccessibleEmailAccounts", () => {
       expect.objectContaining({
         where: {
           isActive: true,
-          OR: [{ userId: akhilUserId }, { delegateUserIds: { has: akhilUserId } }],
+          OR: [{ userId: akhilUserId }, { delegates: { some: { userId: akhilUserId } } }],
         },
       })
     );
@@ -236,7 +236,7 @@ describe("getAccessibleEmailAccounts", () => {
         username: "ceo@vensailabs.in",
         fromName: "CEO",
         userId: ceoUserId,
-        delegateUserIds: [],
+        delegates: [],
         user: { name: "CEO", email: "ceo@vensailabs.in" },
       },
       {
@@ -245,7 +245,7 @@ describe("getAccessibleEmailAccounts", () => {
         username: "akhil@vensailabs.in",
         fromName: "Akhil",
         userId: akhilUserId,
-        delegateUserIds: [],
+        delegates: [],
         user: { name: "Akhil", email: "akhil@vensailabs.in" },
       },
     ] as any);

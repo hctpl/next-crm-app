@@ -5,6 +5,11 @@ import { getSession } from "@/lib/auth-server";
 import { prismadb } from "@/lib/prisma";
 import { serializeDecimalsList } from "@/lib/serialize-decimals";
 import { isMailboxAdmin, type MailboxAccessKind } from "@/lib/email/mailbox-access";
+import {
+  delegateUserIdsFromAccount,
+  emailAccountDelegatesSelect,
+  ownerOrDelegateWhere,
+} from "@/lib/email/delegate-storage";
 
 export type AccessibleEmailAccount = {
   id: string;
@@ -22,8 +27,8 @@ const accountSelect = {
   username: true,
   fromName: true,
   userId: true,
-  delegateUserIds: true,
   user: { select: { name: true, email: true } },
+  ...emailAccountDelegatesSelect,
 } as const;
 
 function isJayandraOrCeoAccount(acc: AccessibleEmailAccount): boolean {
@@ -78,7 +83,7 @@ async function loadAccessibleAccounts(
       ? { isActive: true }
       : {
           isActive: true,
-          OR: [{ userId }, { delegateUserIds: { has: userId } }],
+          ...ownerOrDelegateWhere(userId),
         },
     select: accountSelect,
     orderBy: elevated
@@ -87,9 +92,10 @@ async function loadAccessibleAccounts(
   });
 
   const mapped = rows.map((a) => {
+    const delegateIds = delegateUserIdsFromAccount(a);
     let accessKind: MailboxAccessKind = "delegate";
     if (a.userId === userId) accessKind = "owner";
-    else if (a.delegateUserIds.includes(userId)) accessKind = "delegate";
+    else if (delegateIds.includes(userId)) accessKind = "delegate";
     else if (elevated) accessKind = "admin";
 
     return {
@@ -108,7 +114,7 @@ async function loadAccessibleAccounts(
 
 const cachedAccountsForUser = unstable_cache(
   async (userId: string, elevated: boolean) => loadAccessibleAccounts(userId, elevated),
-  ["accessible-email-accounts-v6"],
+  ["accessible-email-accounts-v7"],
   { revalidate: 120, tags: ["accessible-email-accounts"] }
 );
 

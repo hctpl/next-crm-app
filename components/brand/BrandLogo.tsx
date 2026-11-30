@@ -41,6 +41,7 @@ export function BrandLogo({
           className="object-cover"
           sizes={size === "lg" ? "64px" : size === "sm" ? "32px" : "40px"}
           priority
+          unoptimized
         />
       </div>
       {showWordmark && (

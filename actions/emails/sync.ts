@@ -6,6 +6,7 @@ import { inngest } from "@/inngest/client";
 import { syncResendInbound } from "@/lib/email/resend-inbound";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { revalidatePath } from "next/cache";
+import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 
 export async function syncMailboxAction(accountId: string): Promise<{
   success: boolean;
@@ -18,7 +19,6 @@ export async function syncMailboxAction(accountId: string): Promise<{
     select: {
       id: true,
       userId: true,
-      delegateUserIds: true,
       passwordEncrypted: true,
       sendProvider: true,
     },
@@ -45,7 +45,8 @@ export async function syncMailboxAction(accountId: string): Promise<{
   }
 
   // 3. Invalidate Redis mailbox caches for the owner and any delegates
-  const userIds = new Set<string>([account.userId, ...(account.delegateUserIds ?? [])]);
+  const delegateIds = await getDelegateUserIdsForAccount(account.id);
+  const userIds = new Set<string>([account.userId, ...delegateIds]);
   await Promise.all(Array.from(userIds).map((uid) => invalidateMailboxCache(uid, account.id)));
 
   // 4. Invalidate Next.js cache so the server component refreshes

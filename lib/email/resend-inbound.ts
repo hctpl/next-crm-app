@@ -3,6 +3,7 @@ import { prismadb } from "@/lib/prisma";
 import { getResendApiKey } from "@/lib/resend";
 import { inngest } from "@/inngest/client";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
+import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 import { revalidatePath } from "next/cache";
 
 export type ResendReceivedEmail = {
@@ -289,11 +290,8 @@ async function storeInboundForMailbox(
     data: { lastSyncedAt: new Date() },
   });
 
-  const fullAccount = await prismadb.emailAccount.findUnique({
-    where: { id: account.id },
-    select: { delegateUserIds: true },
-  });
-  const userIds = new Set<string>([account.userId, ...(fullAccount?.delegateUserIds ?? [])]);
+  const delegateIds = await getDelegateUserIdsForAccount(account.id);
+  const userIds = new Set<string>([account.userId, ...delegateIds]);
   await Promise.all(Array.from(userIds).map((uid) => invalidateMailboxCache(uid, account.id)));
 
   revalidatePath("/[locale]/(routes)/emails", "page");

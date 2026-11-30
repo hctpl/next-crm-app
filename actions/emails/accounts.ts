@@ -9,6 +9,11 @@ import { formatResendFromAddress } from "@/lib/email/resend-mail";
 import { serializeDecimalsList } from "@/lib/serialize-decimals";
 import { loadMailboxDelegates } from "@/lib/email/mailbox-delegates";
 import {
+  delegateUserIdsFromAccount,
+  delegatedToUserWhere,
+  emailAccountDelegatesSelect,
+} from "@/lib/email/delegate-storage";
+import {
   isAllowedImapPort,
   isAllowedSmtpPort,
   classifyMailError,
@@ -44,21 +49,27 @@ export async function getEmailAccounts() {
         sentFolderName: true,
         lastSyncedAt: true,
         createdAt: true,
-        delegateUserIds: true,
         userId: true,
+        ...emailAccountDelegatesSelect,
       },
       orderBy: { createdAt: "asc" },
     });
-    const delegates = await loadMailboxDelegates(accounts.flatMap((a) => a.delegateUserIds));
+    const delegates = await loadMailboxDelegates(
+      accounts.flatMap((a) => delegateUserIdsFromAccount(a))
+    );
     const byId = new Map(delegates.map((person) => [person.id, person]));
     return serializeDecimalsList(
-      accounts.map((account) => ({
-        ...account,
-        delegates: account.delegateUserIds.flatMap((id) => {
-          const person = byId.get(id);
-          return person ? [person] : [];
-        }),
-      }))
+      accounts.map((account) => {
+        const delegateIds = delegateUserIdsFromAccount(account);
+        const { delegates: _rows, ...rest } = account;
+        return {
+          ...rest,
+          delegates: delegateIds.flatMap((id) => {
+            const person = byId.get(id);
+            return person ? [person] : [];
+          }),
+        };
+      })
     );
   } catch (error) {
     console.error("[getEmailAccounts] Error:", error);
@@ -83,7 +94,7 @@ export async function getDelegatedToMeAccounts(): Promise<DelegatedMailbox[]> {
     const accounts = await prismadb.emailAccount.findMany({
       where: {
         isActive: true,
-        delegateUserIds: { has: userId },
+        ...delegatedToUserWhere(userId),
       },
       select: {
         id: true,

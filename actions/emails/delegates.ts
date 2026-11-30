@@ -5,6 +5,12 @@ import { prismadb } from "@/lib/prisma";
 import { requireAuthenticated } from "@/lib/authz";
 import { loadMailboxDelegates, type MailboxDelegate } from "@/lib/email/mailbox-delegates";
 import { isMailboxAdmin } from "@/lib/email/mailbox-access";
+import {
+  addEmailAccountDelegate,
+  emailAccountDelegatesSelect,
+  getDelegateUserIdsForAccount,
+  removeEmailAccountDelegate,
+} from "@/lib/email/delegate-storage";
 
 export type { MailboxDelegate };
 
@@ -21,7 +27,7 @@ async function mailboxForDelegateEdit(accountId: string) {
   const actor = await requireAuthenticated();
   const account = await prismadb.emailAccount.findUnique({
     where: { id: accountId },
-    select: { id: true, userId: true, username: true, label: true, delegateUserIds: true },
+    select: { id: true, userId: true, username: true, label: true, ...emailAccountDelegatesSelect },
   });
   if (!account) throw new Error("Mailbox not found");
   if (account.userId === actor.id) return account;
@@ -78,22 +84,16 @@ export async function addMailboxDelegate(accountId: string, userId: string): Pro
   });
   if (!person) throw new Error("That person is not an active CRM user");
 
-  const next = Array.from(new Set([...(account.delegateUserIds ?? []), person.id]));
-  await prismadb.emailAccount.update({
-    where: { id: account.id },
-    data: { delegateUserIds: next },
-  });
+  await addEmailAccountDelegate(account.id, person.id);
   refreshMailboxAccess();
+  const next = await getDelegateUserIdsForAccount(account.id);
   return loadMailboxDelegates(next);
 }
 
 export async function removeMailboxDelegate(accountId: string, userId: string): Promise<MailboxDelegate[]> {
   const account = await mailboxForDelegateEdit(accountId);
-  const next = (account.delegateUserIds ?? []).filter((id) => id !== userId);
-  await prismadb.emailAccount.update({
-    where: { id: account.id },
-    data: { delegateUserIds: next },
-  });
+  await removeEmailAccountDelegate(account.id, userId);
   refreshMailboxAccess();
+  const next = await getDelegateUserIdsForAccount(account.id);
   return loadMailboxDelegates(next);
 }
