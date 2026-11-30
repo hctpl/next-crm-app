@@ -9,6 +9,11 @@ import {
   type CreateEmailAccountInput,
 } from "@/actions/emails/accounts";
 import { loadMailboxDelegates } from "@/lib/email/mailbox-delegates";
+import {
+  delegateUserIdsFromAccount,
+  emailAccountDelegatesSelect,
+  replaceEmailAccountDelegates,
+} from "@/lib/email/delegate-storage";
 import { inngest } from "@/inngest/client";
 
 async function requireAdmin() {
@@ -40,23 +45,29 @@ export async function getAdminEmailAccounts() {
       sentFolderName: true,
       lastSyncedAt: true,
       createdAt: true,
-      delegateUserIds: true,
+      ...emailAccountDelegatesSelect,
       user: {
         select: { id: true, email: true, name: true },
       },
     },
     orderBy: [{ user: { email: "asc" } }, { createdAt: "asc" }],
   });
-  const delegates = await loadMailboxDelegates(accounts.flatMap((a) => a.delegateUserIds));
+  const delegates = await loadMailboxDelegates(
+    accounts.flatMap((a) => delegateUserIdsFromAccount(a))
+  );
   const byId = new Map(delegates.map((person) => [person.id, person]));
   return serializeDecimalsList(
-    accounts.map((account) => ({
-      ...account,
-      delegates: account.delegateUserIds.flatMap((id) => {
-        const person = byId.get(id);
-        return person ? [person] : [];
-      }),
-    }))
+    accounts.map((account) => {
+      const delegateIds = delegateUserIdsFromAccount(account);
+      const { delegates: _rows, ...rest } = account;
+      return {
+        ...rest,
+        delegates: delegateIds.flatMap((id) => {
+          const person = byId.get(id);
+          return person ? [person] : [];
+        }),
+      };
+    })
   );
 }
 
@@ -106,10 +117,7 @@ export async function adminSetEmailAccountDelegates(accountId: string, delegateU
   const account = await prismadb.emailAccount.findUnique({ where: { id: accountId }, select: { id: true } });
   if (!account) throw new Error("Not found");
   const unique = Array.from(new Set(delegateUserIds.filter(Boolean)));
-  await prismadb.emailAccount.update({
-    where: { id: accountId },
-    data: { delegateUserIds: unique },
-  });
+  await replaceEmailAccountDelegates(accountId, unique);
   revalidateTag("accessible-email-accounts", "max");
   revalidatePath("/[locale]/(routes)/admin/email-accounts", "page");
   revalidatePath("/emails");

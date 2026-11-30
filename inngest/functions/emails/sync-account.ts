@@ -14,6 +14,7 @@ import {
 } from "@/lib/email/sync-limits";
 import { syncResendInbound } from "@/lib/email/resend-inbound";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
+import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 
 const LINK_CRM_FANOUT_CHUNK = 40;
 
@@ -234,7 +235,8 @@ export const emailSyncAccount = inngest.createFunction(
         });
 
         // Invalidate Redis mailbox cache for owner and delegates so new mail appears immediately
-        const userIds = new Set<string>([account.userId, ...(account.delegateUserIds ?? [])]);
+        const delegateIds = await getDelegateUserIdsForAccount(accountId);
+        const userIds = new Set<string>([account.userId, ...delegateIds]);
         await Promise.all(Array.from(userIds).map((uid) => invalidateMailboxCache(uid, accountId)));
       }
 

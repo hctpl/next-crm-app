@@ -37,10 +37,17 @@ let cachedLogoBase64: string | null = null;
 function getLogoDataUri(): string | undefined {
   if (cachedLogoBase64 !== null) return cachedLogoBase64;
   try {
-    const logoPath = path.join(process.cwd(), "public", "images", "vensai-labs-logo.jpg");
+    const logoPath = path.join(
+      process.cwd(),
+      "public",
+      "images",
+      path.basename(VENSAI_BRAND.logoPath)
+    );
     if (fs.existsSync(logoPath)) {
       const buffer = fs.readFileSync(logoPath);
-      cachedLogoBase64 = `data:image/jpeg;base64,${buffer.toString("base64")}`;
+      const ext = path.extname(logoPath).toLowerCase();
+      const mime = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
+      cachedLogoBase64 = `data:${mime};base64,${buffer.toString("base64")}`;
       return cachedLogoBase64;
     }
   } catch (e) {

@@ -2,6 +2,10 @@ import { cache } from "react";
 import { getSession } from "@/lib/auth-server";
 import { prismadb } from "@/lib/prisma";
 import { getBootstrapAdminEmail, getBootstrapAdminSeedConfig } from "@/lib/bootstrap-admin-config";
+import {
+  delegateUserIdsFromAccount,
+  emailAccountDelegatesSelect,
+} from "@/lib/email/delegate-storage";
 
 export type MailboxAccessKind = "owner" | "delegate" | "admin";
 
@@ -79,11 +83,13 @@ async function resolveMailboxAccessUncached(accountId: string): Promise<MailboxA
       fromName: true,
       label: true,
       sendProvider: true,
-      delegateUserIds: true,
       isActive: true,
+      ...emailAccountDelegatesSelect,
     },
   });
   if (!account || !account.isActive) throw new Error("Account not found");
+
+  const delegateUserIds = delegateUserIdsFromAccount(account);
 
   if (account.userId === sessionUserId) {
     return {
@@ -98,7 +104,7 @@ async function resolveMailboxAccessUncached(accountId: string): Promise<MailboxA
     };
   }
 
-  if (account.delegateUserIds.includes(sessionUserId)) {
+  if (delegateUserIds.includes(sessionUserId)) {
     return {
       accountId: account.id,
       mailboxUserId: account.userId,

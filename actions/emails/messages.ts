@@ -14,6 +14,7 @@ import { fetchUploadBuffer } from "@/lib/email/fetch-upload-buffer";
 import { inngest } from "@/inngest/client";
 import { revalidatePath } from "next/cache";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
+import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 
 const PAGE_SIZE = 50;
 const MAX_COUNT = 10_000;
@@ -154,7 +155,22 @@ type SendInput = {
   attachments?: SendEmailAttachmentInput[];
 };
 
-export async function sendEmail(input: SendInput) {
+export type SendEmailResult =
+  | { ok: true; email: Awaited<ReturnType<typeof sendEmailCore>> }
+  | { ok: false; error: string };
+
+/** Compose UI — returns a plain error string instead of throwing (avoids React #441 in production). */
+export async function sendEmailFromCompose(input: SendInput): Promise<SendEmailResult> {
+  try {
+    const email = await sendEmailCore(input);
+    return { ok: true, email };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Send failed";
+    return { ok: false, error: message };
+  }
+}
+
+async function sendEmailCore(input: SendInput) {
   const sessionUserId = await requireSession();
   const access = await resolveMailboxAccess(input.accountId);
   if (!access.canSend) throw new Error("You cannot send from this mailbox");
@@ -295,11 +311,12 @@ export async function sendEmail(input: SendInput) {
     void inngest.send({ name: "email/link-crm", data: { emailId: createdEmail.id } }).catch(() => {});
   }
 
+  const delegateIds = await getDelegateUserIdsForAccount(account.id);
   const userIdsToInvalidate = new Set<string>([
     sessionUserId,
     access.mailboxUserId,
     account.userId,
-    ...(account.delegateUserIds ?? []),
+    ...delegateIds,
   ]);
   await Promise.all(
     Array.from(userIdsToInvalidate).filter(Boolean).map((uid) =>
@@ -338,6 +355,11 @@ export async function sendEmail(input: SendInput) {
   }
 
   return serializeDecimals(createdEmail);
+}
+
+/** @deprecated Prefer sendEmailFromCompose from client UI; direct calls may throw. */
+export async function sendEmail(input: SendInput) {
+  return sendEmailCore(input);
 }
 
 export async function getUnreadInboxCount(): Promise<number> {

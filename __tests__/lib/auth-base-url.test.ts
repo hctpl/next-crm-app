@@ -53,6 +53,10 @@ describe("getRequestTrustedOrigins", () => {
     });
     expect(getRequestTrustedOrigins(request)).toEqual([]);
   });
+
+  it("returns empty when Better Auth calls trustedOrigins without a request", () => {
+    expect(getRequestTrustedOrigins(undefined)).toEqual([]);
+  });
 });
 
 describe("inferPlatformParentDomain", () => {
