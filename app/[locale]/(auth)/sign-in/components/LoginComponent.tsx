@@ -138,7 +138,7 @@ export function LoginComponent() {
   };
 
   return (
-    <Card className="my-5 w-full max-w-[336px] border-slate-800 bg-[#111827] text-white shadow-2xl">
+    <Card className="w-full max-w-[400px] border-slate-800/90 bg-[#111827]/95 text-white shadow-2xl shadow-black/40 backdrop-blur-sm">
       <CardHeader className="space-y-1 pb-4">
         <CardTitle className="text-2xl">
           {step === "otp" ? "Check your email" : "Login"}

@@ -337,4 +337,113 @@
   .stat-card-hover {
     @apply transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md hover:shadow-primary/5;
   }
+
+  .sign-in-hero {
+    background: linear-gradient(145deg, #030712 0%, #0c1929 35%, #0e3d5c 70%, #0f172a 100%);
+  }
+
+  .sign-in-hero-grid {
+    background-image:
+      linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+    background-size: 48px 48px;
+    animation: sign-in-grid-drift 24s linear infinite;
+  }
+
+  @keyframes sign-in-grid-drift {
+    from {
+      background-position: 0 0, 0 0;
+    }
+    to {
+      background-position: 48px 48px, 48px 48px;
+    }
+  }
+
+  @keyframes sign-in-glow-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.9;
+      transform: scale(1.08);
+    }
+  }
+
+  .sign-in-glow-pulse {
+    animation: sign-in-glow-pulse 6s ease-in-out infinite;
+  }
+
+  .sign-in-orbit-ring {
+    transform: translateZ(0);
+  }
+
+  .sign-in-orbit-node {
+    --orbit-radius: min(38vw, 120px);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max-content;
+    max-width: 7.5rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--orbit-accent) 45%, transparent);
+    background: color-mix(in srgb, var(--orbit-accent) 12%, rgb(15 23 42 / 0.85));
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgb(226 232 240);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--orbit-accent) 25%, transparent);
+    transform: rotate(calc(360deg / var(--orbit-total) * var(--orbit-index)))
+      translateX(var(--orbit-radius))
+      rotate(calc(-360deg / var(--orbit-total) * var(--orbit-index)));
+    animation: sign-in-orbit-counter 48s linear infinite;
+  }
+
+  @keyframes sign-in-orbit-counter {
+    from {
+      transform: rotate(calc(360deg / var(--orbit-total) * var(--orbit-index)))
+        translateX(var(--orbit-radius))
+        rotate(calc(-360deg / var(--orbit-total) * var(--orbit-index)));
+    }
+    to {
+      transform: rotate(calc(360deg / var(--orbit-total) * var(--orbit-index) + 360deg))
+        translateX(var(--orbit-radius))
+        rotate(calc(-360deg / var(--orbit-total) * var(--orbit-index) - 360deg));
+    }
+  }
+
+  .mask-fade-x {
+    mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  }
+
+  @keyframes sign-in-marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  .sign-in-marquee-track {
+    animation: sign-in-marquee 28s linear infinite;
+  }
+
+  @media (min-width: 1024px) {
+    .sign-in-orbit-node {
+      --orbit-radius: 150px;
+      font-size: 0.7rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sign-in-hero-grid,
+    .sign-in-glow-pulse,
+    .sign-in-orbit-node,
+    .sign-in-marquee-track {
+      animation: none !important;
+    }
+  }
 }

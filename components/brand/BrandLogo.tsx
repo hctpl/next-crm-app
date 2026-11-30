@@ -8,6 +8,8 @@ type Props = {
   size?: "sm" | "md" | "lg";
   showWordmark?: boolean;
   className?: string;
+  /** Center the mark inside its frame (e.g. sign-in hero). */
+  imagePosition?: "left" | "center";
   /** @deprecated Prefer showWordmark={false} — logo image includes HCTPL wordmark. */
   subtitle?: "workspace" | "tagline" | "none";
 };
@@ -22,6 +24,7 @@ export function BrandLogo({
   size = "md",
   showWordmark = true,
   className,
+  imagePosition = "left",
   subtitle = "workspace",
 }: Props) {
   const s = sizes[size];
@@ -29,7 +32,13 @@ export function BrandLogo({
   const useWideLogo = showWordmark === false || subtitle === "tagline";
 
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    <div
+      className={cn(
+        "flex items-center gap-3",
+        imagePosition === "center" && "justify-center",
+        className
+      )}
+    >
       <div
         className={cn(
           "relative shrink-0 overflow-hidden bg-transparent",
@@ -40,7 +49,10 @@ export function BrandLogo({
           src={VENSAI_BRAND.logoPath}
           alt={`${VENSAI_BRAND.companyName} — ${VENSAI_BRAND.legalName}`}
           fill
-          className="object-contain object-left"
+          className={cn(
+            "object-contain",
+            imagePosition === "center" ? "object-center" : "object-left"
+          )}
           sizes={useWideLogo ? (size === "lg" ? "224px" : "128px") : "40px"}
           priority
           unoptimized
