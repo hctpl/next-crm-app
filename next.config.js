@@ -53,6 +53,7 @@ const nextConfig = {
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "minio-cwg0o4ss0scoccgwso8sk004.coolify.cz" },
       { protocol: "http", hostname: "minio" },
+      { protocol: "https", hostname: "cdn.simpleicons.org" },
     ],
   },
   async headers() {
