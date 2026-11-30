@@ -7,7 +7,7 @@ const SignInPage = async () => {
 
   return (
     <main
-      className="flex min-h-0 flex-1 flex-col text-white"
+      className="flex min-h-screen w-full flex-1 flex-col text-white"
       style={{ backgroundColor: VENSAI_BRAND.colors.navy }}
     >
       <div className="flex flex-1 flex-col items-center px-6 pb-16 pt-16 sm:pt-24">
@@ -23,7 +23,7 @@ const SignInPage = async () => {
       <footer className="flex flex-col gap-2 border-t border-slate-800 px-6 py-7 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between">
         <span>VenSai CRM. V 1.0</span>
         <span>
-          <strong className="text-slate-300">Vijetha Softwares Pvt. Ltd.</strong>
+          <strong className="text-slate-300">Hari Cournicopia Tech Pvt.Ltd</strong>
         </span>
       </footer>
     </main>
