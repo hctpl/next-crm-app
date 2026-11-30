@@ -1,4 +1,3 @@
-import { version } from "@/package.json";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { getProductName, VENSAI_BRAND } from "@/lib/brand/vensai";
 import { LoginComponent } from "./components/LoginComponent";
@@ -22,11 +21,9 @@ const SignInPage = async () => {
         <LoginComponent />
       </div>
       <footer className="flex flex-col gap-2 border-t border-slate-800 px-6 py-7 text-sm text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <span>VenSai CRM. V 1.0</span>
         <span>
-          {VENSAI_BRAND.companyName} · v{version}
-        </span>
-        <span>
-          <strong className="text-slate-300">{VENSAI_BRAND.legalName}</strong> · Built with Next.js
+          <strong className="text-slate-300">Vijetha Softwares Pvt. Ltd.</strong>
         </span>
       </footer>
     </main>
