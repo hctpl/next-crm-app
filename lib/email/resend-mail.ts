@@ -82,7 +82,13 @@ export async function sendMailViaResend(payload: ResendSendPayload) {
       });
 
       if (result.error) {
-        throw new Error(result.error.message ?? "Resend failed to send email");
+        const raw = result.error.message ?? "Resend failed to send email";
+        if (/domain.*not verified|verified domain/i.test(raw)) {
+          throw new Error(
+            "Resend rejected the send: the From domain is not verified for your API key. In Resend → Domains, verify the domain used as the mailbox From address (or set RESEND_FROM_EMAIL to a verified sender)."
+          );
+        }
+        throw new Error(raw);
       }
       return result.data;
     } catch (error) {

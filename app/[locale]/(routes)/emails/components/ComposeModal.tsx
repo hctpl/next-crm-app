@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { sendEmail } from "@/actions/emails/messages";
+import { sendEmailFromCompose } from "@/actions/emails/messages";
 import { EmailComposeEditor } from "@/app/[locale]/(routes)/emails/components/EmailComposeEditor";
 import { useRouter } from "next/navigation";
 import type { ConnectedAccount, Mail } from "@/app/[locale]/(routes)/emails/data";
@@ -225,7 +225,7 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
     setSending(true);
     setError(null);
     try {
-      const sentMail = await sendEmail({
+      const result = await sendEmailFromCompose({
         accountId: sendFromAccountId,
         to: to.split(",").map((e) => e.trim()).filter(Boolean),
         cc: cc.split(",").map((e) => e.trim()).filter(Boolean),
@@ -236,8 +236,12 @@ export const ComposeModal = forwardRef<HTMLDivElement, Props>(function ComposeMo
         inReplyTo: mode === "reply" || mode === "reply-all" ? replyTo?.rfcMessageId : undefined,
         references: mode === "reply" || mode === "reply-all" ? replyTo?.rfcMessageId : undefined,
       });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       setOpen(false);
-      onSent?.(sentMail);
+      onSent?.(result.email);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Send failed");
