@@ -92,7 +92,10 @@ export async function adminCreateEmailAccount(userId: string, input: CreateEmail
   if (!user) throw new Error("User not found");
 
   const account = await createEmailAccountForUser(userId, input);
+  revalidateTag("accessible-email-accounts", "max");
   revalidatePath("/[locale]/(routes)/admin/email-accounts", "page");
+  revalidatePath("/[locale]/(routes)/emails", "page");
+  revalidatePath("/emails");
   return account;
 }
 

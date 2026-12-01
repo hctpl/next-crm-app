@@ -123,7 +123,7 @@ describe("resolveMailboxAccess (Delegation & Access Control)", () => {
     expect(access.username).toBe("akhil@vensailabs.in");
   });
 
-  it("denies Akhil access to another user's mailbox when not delegated, even if Akhil is admin", async () => {
+  it("allows CRM admin to access another user's mailbox without delegation", async () => {
     mockGetSession.mockResolvedValue({ user: { id: akhilUserId, role: "admin" } } as any);
     mockUsersFindUnique.mockResolvedValue({
       id: akhilUserId,
@@ -133,7 +133,10 @@ describe("resolveMailboxAccess (Delegation & Access Control)", () => {
     } as any);
     mockEmailAccountFindUnique.mockResolvedValue(colleagueMailbox as any);
 
-    await expect(resolveMailboxAccess("mb-colleague")).rejects.toThrow("Account not found");
+    const access = await resolveMailboxAccess("mb-colleague");
+    expect(access.accessKind).toBe("admin");
+    expect(access.canSend).toBe(true);
+    expect(access.username).toBe("colleague@vensailabs.in");
   });
 
   it("allows Akhil to access colleague's mailbox if colleague added Akhil as delegate", async () => {
@@ -174,7 +177,7 @@ describe("getAccessibleEmailAccounts", () => {
   const akhilUserId = "user-akhil";
   const ceoUserId = "user-ceo";
 
-  it("returns only own and delegated mailboxes for Akhil", async () => {
+  it("returns all active mailboxes for CRM admin users", async () => {
     mockGetSession.mockResolvedValue({ user: { id: akhilUserId } } as any);
     mockUsersFindUnique.mockResolvedValue({
       id: akhilUserId,
@@ -208,16 +211,13 @@ describe("getAccessibleEmailAccounts", () => {
 
     expect(mockEmailAccountFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          isActive: true,
-          OR: [{ userId: akhilUserId }, { delegates: { some: { userId: akhilUserId } } }],
-        },
+        where: { isActive: true },
       })
     );
 
     expect(accounts).toHaveLength(2);
-    expect(accounts[0].accessKind).toBe("owner");
-    expect(accounts[1].accessKind).toBe("delegate");
+    expect(accounts.find((a) => a.id === "mb-akhil")?.accessKind).toBe("owner");
+    expect(accounts.find((a) => a.id === "mb-delegated")?.accessKind).toBe("delegate");
   });
 
   it("returns all active mailboxes across the CRM for ceo@vensailabs.in", async () => {

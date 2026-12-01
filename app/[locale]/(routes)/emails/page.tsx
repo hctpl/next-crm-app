@@ -122,43 +122,48 @@ async function EmailMailbox({
 
   if (!connectedAccounts || connectedAccounts.length === 0) {
     return (
-      <Container title={t("emails")} description="Your connected mailboxes">
-        <Card className="mx-auto mt-8 max-w-md border-dashed shadow-sm">
-          <CardContent className="flex flex-col items-center gap-5 py-12 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Mail className="h-7 w-7" />
-            </div>
-            <div className="space-y-2">
-              <p className="font-medium">Set up a mailbox first</p>
-              <ol className="text-left text-sm text-muted-foreground space-y-1.5 list-decimal list-inside">
-                <li>
-                  <strong className="text-foreground">Admin:</strong> Admin → Email mailboxes — create
-                  a mailbox and assign it to a user (or invite an employee; a mailbox is created
-                  automatically).
-                </li>
-                <li>
-                  <strong className="text-foreground">You:</strong> Profile → Email accounts — confirm
-                  your work address mailbox is active.
-                </li>
-                <li>Come back here — Inbox, Sent, and Compose appear in the left column.</li>
-              </ol>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button asChild variant="default" className="gap-2">
-                <Link href="/profile">
-                  <Settings className="h-4 w-4" />
-                  Profile → Email accounts
-                </Link>
-              </Button>
-              {isAdmin && (
-                <Button asChild variant="secondary">
-                  <Link href="/admin/email-accounts">Admin → Email mailboxes</Link>
+      <div
+        data-emails-empty
+        className="flex min-h-0 w-full flex-1 flex-col justify-center py-4 sm:py-6"
+      >
+        <Container title={t("emails")} description="Your connected mailboxes" className="shrink-0">
+          <Card className="mx-auto w-full max-w-lg border-dashed shadow-sm">
+            <CardContent className="flex flex-col items-center gap-4 px-4 py-6 text-center sm:px-6 sm:py-8">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <Mail className="h-6 w-6" />
+              </div>
+              <div className="w-full space-y-2">
+                <p className="font-medium">Set up a mailbox first</p>
+                <ol className="space-y-1.5 text-left text-sm text-muted-foreground list-decimal list-inside">
+                  <li>
+                    <strong className="text-foreground">Admin:</strong> Admin → Email mailboxes — create
+                    a mailbox and assign it to a user (or invite an employee; a mailbox is created
+                    automatically).
+                  </li>
+                  <li>
+                    <strong className="text-foreground">You:</strong> Profile → Email accounts — confirm
+                    your work address mailbox is active.
+                  </li>
+                  <li>Come back here — Inbox, Sent, and Compose appear in the left column.</li>
+                </ol>
+              </div>
+              <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+                <Button asChild variant="default" className="w-full gap-2 sm:w-auto">
+                  <Link href="/profile">
+                    <Settings className="h-4 w-4" />
+                    Profile → Email accounts
+                  </Link>
                 </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </Container>
+                {isAdmin && (
+                  <Button asChild variant="secondary" className="w-full sm:w-auto">
+                    <Link href="/admin/email-accounts">Admin → Email mailboxes</Link>
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </Container>
+      </div>
     );
   }
 
@@ -176,8 +181,12 @@ async function EmailMailbox({
       return (
         name.includes("jayandra") ||
         lbl.includes("jayandra") ||
+        name.includes("hari") ||
+        lbl.includes("hari") ||
         user.includes("ceo@vensailabs.in") ||
-        mail.includes("ceo@vensailabs.in")
+        mail.includes("ceo@vensailabs.in") ||
+        user.includes("@hctpl.net") ||
+        mail.includes("@hctpl.net")
       );
     }) ??
     connectedAccounts.find((a) => a.accessKind === "owner") ??

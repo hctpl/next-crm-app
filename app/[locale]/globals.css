@@ -160,6 +160,16 @@
     @apply mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-6 sm:py-6 lg:px-8;
   }
 
+  /* E-mails empty / setup card: no outer column scroll — fit in viewport */
+  .app-main-scroll:has([data-emails-empty]) {
+    @apply overflow-visible;
+    padding-bottom: 0;
+  }
+
+  .app-content-wrap:has([data-emails-empty]) {
+    @apply flex min-h-0 flex-1 flex-col justify-center overflow-visible py-3 sm:py-4;
+  }
+
   /* E-mails: flex viewport — scroll only inside list/reading panes */
   body:has([data-emails-shell]) {
     overflow: hidden;
