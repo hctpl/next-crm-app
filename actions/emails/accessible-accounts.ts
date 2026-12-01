@@ -114,7 +114,7 @@ async function loadAccessibleAccounts(
 
 const cachedAccountsForUser = unstable_cache(
   async (userId: string, elevated: boolean) => loadAccessibleAccounts(userId, elevated),
-  ["accessible-email-accounts-v7"],
+  ["accessible-email-accounts-v8"],
   { revalidate: 120, tags: ["accessible-email-accounts"] }
 );
 

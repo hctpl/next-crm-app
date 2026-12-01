@@ -1,6 +1,7 @@
 import { EmailFolder, EmailSendProvider } from "@prisma/client";
 import { prismadb } from "@/lib/prisma";
 import { getResendApiKey } from "@/lib/resend";
+import { getOrgEmailDomain } from "@/lib/org-work-email";
 import { inngest } from "@/inngest/client";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
@@ -35,6 +36,17 @@ export function expandAddressAliases(addresses: string[]): string[] {
     if (!email.includes("@")) continue;
     set.add(email);
     set.add(email.replace(/\+[^@]*@/, "@"));
+
+    const at = email.lastIndexOf("@");
+    const local = email.slice(0, at);
+    const domain = email.slice(at + 1);
+    // Resend Receiving often uses inbound.example.com while CRM mailboxes are user@example.com.
+    if (domain.startsWith("inbound.")) {
+      const rootDomain = domain.slice("inbound.".length);
+      const rootAddr = `${local}@${rootDomain}`;
+      set.add(rootAddr);
+      set.add(rootAddr.replace(/\+[^@]*@/, "@"));
+    }
   }
   return Array.from(set);
 }
@@ -148,7 +160,10 @@ export async function findResendMailboxesForRecipients(
     select: accountSelect,
   });
 
-  if (accounts.length === 0 && wantedList.some((addr) => addr.endsWith("@vensailabs.in"))) {
+  const orgDomain = getOrgEmailDomain().toLowerCase();
+  const orgSuffix = `@${orgDomain}`;
+
+  if (accounts.length === 0 && wantedList.some((addr) => addr.endsWith(orgSuffix))) {
     accounts = await prismadb.emailAccount.findMany({
       where: {
         isActive: true,
@@ -197,9 +212,7 @@ export async function findResendMailboxesForRecipients(
   // Fallback: If no direct recipient matched, but at least one recipient address is on vensailabs.in
   // or company domain, route to the primary admin/CEO mailbox so the message is never dropped.
   if (matches.length === 0 && accounts.length > 0) {
-    const hasCompanyDomainRecipient = Array.from(wanted).some((addr) =>
-      addr.endsWith("@vensailabs.in")
-    );
+    const hasCompanyDomainRecipient = Array.from(wanted).some((addr) => addr.endsWith(orgSuffix));
     if (hasCompanyDomainRecipient) {
       const fallbackAccount =
         accounts.find((a) =>
@@ -355,7 +368,14 @@ export function getResendInboundWebhookUrl(): string {
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.BETTER_AUTH_URL?.trim() ||
     "http://localhost:3000";
-  return `${base.replace(/\/$/, "")}/api/webhooks/resend/inbound`;
+  const path = `${base.replace(/\/$/, "")}/api/webhooks/resend/inbound`;
+  const bypass =
+    process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ||
+    process.env.CRM_WEBHOOK_PROTECTION_BYPASS?.trim();
+  if (!bypass) return path;
+  const url = new URL(path);
+  url.searchParams.set("x-vercel-protection-bypass", bypass);
+  return url.toString();
 }
 
 /**
@@ -452,7 +472,11 @@ export async function syncResendInbound(
       mailboxCache.set(cacheKey, mailboxes);
     }
 
-    if (!targetAccountId && mailboxes.length === 0) continue;
+    if (mailboxes.length === 0) continue;
+
+    if (targetAccountId && !mailboxes.some((mailbox) => mailbox.id === targetAccountId)) {
+      continue;
+    }
 
     const alreadyStored = !targetAccountId && mailboxes.every(
       (mailbox) =>
@@ -468,7 +492,12 @@ export async function syncResendInbound(
         bcc: item.bcc,
         received_for: item.received_for,
       });
-      if (result.stored) {
+      if (targetAccountId) {
+        const storedForTarget = result.mailboxes?.some(
+          (row) => row.accountId === targetAccountId && row.stored
+        );
+        if (storedForTarget) newMessagesCount++;
+      } else if (result.stored) {
         newMessagesCount++;
       }
     } catch (err) {

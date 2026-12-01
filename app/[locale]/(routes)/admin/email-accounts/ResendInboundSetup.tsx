@@ -16,7 +16,8 @@ const STEPS = [
   {
     icon: Webhook,
     title: "Add webhook",
-    detail: 'Create a webhook for event email.received pointing to the URL below.',
+    detail:
+      "Create a webhook for email.received using the URL below (includes Vercel bypass when VERCEL_AUTOMATION_BYPASS_SECRET is set).",
   },
   {
     icon: Link2,
@@ -89,10 +90,12 @@ export function ResendInboundSetup({ webhookUrl }: { webhookUrl: string }) {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Inbound mail is routed by <strong className="font-medium text-foreground">To</strong> address:
-            messages to <strong className="font-medium text-foreground">dhoni@…</strong> go to Dhoni&apos;s
-            inbox, <strong className="font-medium text-foreground">jay@…</strong> to Jay&apos;s — one Resend
-            mailbox per work email.
+            Inbound mail is routed by <strong className="font-medium text-foreground">To</strong> address.
+            Resend receiving uses <strong className="font-medium text-foreground">user@inbound.vensailabs.in</strong>{" "}
+            (routed to <strong className="font-medium text-foreground">user@vensailabs.in</strong> in CRM). If the CRM
+            is behind Vercel Authentication, set{" "}
+            <code className="text-[10px]">VERCEL_AUTOMATION_BYPASS_SECRET</code> and paste the webhook URL from Admin
+            again in Resend.
           </p>
         </div>
       </CardContent>

@@ -59,6 +59,7 @@ export function isCeoOrSuperAdminUser(
 
 /**
  * Cached per-request check for elevated mailbox access by userId.
+ * CRM admins may open any company mailbox (see EmailAccountDelegate schema note).
  */
 export const isMailboxAdmin = cache(async (userId: string): Promise<boolean> => {
   if (!userId) return false;
@@ -66,6 +67,8 @@ export const isMailboxAdmin = cache(async (userId: string): Promise<boolean> => 
     where: { id: userId },
     select: { id: true, email: true, workEmail: true, role: true },
   });
+  if (!user) return false;
+  if (user.role === "admin") return true;
   return isCeoOrSuperAdminUser(user);
 });
 
