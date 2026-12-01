@@ -12,10 +12,8 @@ import { onBehalfFromName } from "@/lib/email/delegation";
 import { resolveMailboxAccess } from "@/lib/email/mailbox-access";
 import { fetchUploadBuffer } from "@/lib/email/fetch-upload-buffer";
 import { inngest } from "@/inngest/client";
-import {
-  fetchAndPersistEmailAttachments,
-  resendInboundEmailId,
-} from "@/lib/email/fetch-email-attachments";
+import { fetchAndPersistEmailAttachments } from "@/lib/email/fetch-email-attachments";
+import { resendInboundEmailId } from "@/lib/email/resend-inbound-id";
 import { parseEmailAttachments } from "@/lib/email/attachment-types";
 import { revalidatePath } from "next/cache";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";

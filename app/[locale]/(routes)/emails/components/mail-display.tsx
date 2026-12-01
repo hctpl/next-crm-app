@@ -51,7 +51,7 @@ import { ComposeModal } from "@/app/[locale]/(routes)/emails/components/ComposeM
 import { EmailAttachmentsPanel } from "@/app/[locale]/(routes)/emails/components/EmailAttachmentsPanel";
 import { EmailConversationBody } from "@/app/[locale]/(routes)/emails/components/EmailConversationBody";
 import { parseEmailAttachments } from "@/lib/email/attachment-types";
-import { resendInboundEmailId } from "@/lib/email/fetch-email-attachments";
+import { resendInboundEmailId } from "@/lib/email/resend-inbound-id";
 import type { getEmail } from "@/actions/emails/messages";
 import { EmailMessageHeader } from "@/app/[locale]/(routes)/emails/components/EmailMessageHeader";
 import type { MailboxView } from "@/lib/email/mailbox-views";
