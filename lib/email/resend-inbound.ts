@@ -7,6 +7,7 @@ import { parseEmailAttachments } from "@/lib/email/attachment-types";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 import { revalidatePath } from "next/cache";
+import { resendApiHeaders } from "@/lib/email/resend-http";
 
 export type ResendReceivedEmail = {
   id: string;
@@ -84,7 +85,7 @@ export async function fetchResendReceivedEmail(emailId: string): Promise<ResendR
     );
   }
   const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: resendApiHeaders(apiKey),
   });
   if (!res.ok) {
     const detail = await res.text();
@@ -404,7 +405,7 @@ export async function syncResendInbound(
   let res: Response;
   try {
     res = await fetch("https://api.resend.com/emails/receiving", {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: resendApiHeaders(apiKey),
       cache: "no-store",
     });
   } catch (err) {
