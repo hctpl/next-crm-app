@@ -368,7 +368,14 @@ export function getResendInboundWebhookUrl(): string {
     process.env.NEXT_PUBLIC_APP_URL?.trim() ||
     process.env.BETTER_AUTH_URL?.trim() ||
     "http://localhost:3000";
-  return `${base.replace(/\/$/, "")}/api/webhooks/resend/inbound`;
+  const path = `${base.replace(/\/$/, "")}/api/webhooks/resend/inbound`;
+  const bypass =
+    process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ||
+    process.env.CRM_WEBHOOK_PROTECTION_BYPASS?.trim();
+  if (!bypass) return path;
+  const url = new URL(path);
+  url.searchParams.set("x-vercel-protection-bypass", bypass);
+  return url.toString();
 }
 
 /**
@@ -465,7 +472,11 @@ export async function syncResendInbound(
       mailboxCache.set(cacheKey, mailboxes);
     }
 
-    if (!targetAccountId && mailboxes.length === 0) continue;
+    if (mailboxes.length === 0) continue;
+
+    if (targetAccountId && !mailboxes.some((mailbox) => mailbox.id === targetAccountId)) {
+      continue;
+    }
 
     const alreadyStored = !targetAccountId && mailboxes.every(
       (mailbox) =>
@@ -481,7 +492,12 @@ export async function syncResendInbound(
         bcc: item.bcc,
         received_for: item.received_for,
       });
-      if (result.stored) {
+      if (targetAccountId) {
+        const storedForTarget = result.mailboxes?.some(
+          (row) => row.accountId === targetAccountId && row.stored
+        );
+        if (storedForTarget) newMessagesCount++;
+      } else if (result.stored) {
         newMessagesCount++;
       }
     } catch (err) {

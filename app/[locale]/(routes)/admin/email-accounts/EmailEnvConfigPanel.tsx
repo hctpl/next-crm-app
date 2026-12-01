@@ -54,7 +54,9 @@ export function EmailEnvConfigPanel() {
           </div>
           <p className="text-xs text-muted-foreground">
             Event: <code className="text-[10px]">email.received</code>. Secret →{" "}
-            <code className="text-[10px]">RESEND_INBOUND_WEBHOOK_SECRET</code> in Vercel.
+            <code className="text-[10px]">RESEND_INBOUND_WEBHOOK_SECRET</code> in Vercel. Use the{" "}
+            <code className="text-[10px]">VERCEL_AUTOMATION_BYPASS_SECRET</code> URL if deployment protection is on
+            (otherwise Resend gets 307 to login).
           </p>
         </div>
       </CardContent>

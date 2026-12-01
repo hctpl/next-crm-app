@@ -59,6 +59,15 @@ export function getEmailEnvironmentStatus(): {
       required: true,
     },
     {
+      key: "VERCEL_AUTOMATION_BYPASS_SECRET",
+      label: "Vercel deployment protection bypass (webhook URL query)",
+      configured: Boolean(
+        process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ||
+          process.env.CRM_WEBHOOK_PROTECTION_BYPASS?.trim()
+      ),
+      required: false,
+    },
+    {
       key: "INNGEST_EVENT_KEY",
       label: "Inngest event key",
       configured: Boolean(process.env.INNGEST_EVENT_KEY?.trim()),
