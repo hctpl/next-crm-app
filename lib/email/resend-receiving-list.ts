@@ -1,4 +1,5 @@
 import { getResendApiKey } from "@/lib/resend";
+import { resendApiHeaders } from "@/lib/email/resend-http";
 
 export type ResendReceivedListItem = {
   id: string;
@@ -25,7 +26,7 @@ export async function listResendReceivedEmails(after?: string): Promise<{
   url.searchParams.set("limit", "100");
   if (after) url.searchParams.set("after", after);
 
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+  const res = await fetch(url, { headers: resendApiHeaders(apiKey) });
   if (!res.ok) {
     const detail = await res.text();
     throw new Error(`Resend receiving list ${res.status}: ${detail}`);

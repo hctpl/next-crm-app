@@ -51,7 +51,6 @@ import { ComposeModal } from "@/app/[locale]/(routes)/emails/components/ComposeM
 import { EmailAttachmentsPanel } from "@/app/[locale]/(routes)/emails/components/EmailAttachmentsPanel";
 import { EmailConversationBody } from "@/app/[locale]/(routes)/emails/components/EmailConversationBody";
 import { parseEmailAttachments } from "@/lib/email/attachment-types";
-import { resendInboundEmailId } from "@/lib/email/resend-inbound-id";
 import type { getEmail } from "@/actions/emails/messages";
 import { EmailMessageHeader } from "@/app/[locale]/(routes)/emails/components/EmailMessageHeader";
 import type { MailboxView } from "@/lib/email/mailbox-views";
@@ -108,14 +107,15 @@ export function MailDisplay({
   );
 
   const attachmentList = fullEmail ? parseEmailAttachments(fullEmail.attachments) : [];
+  const attachmentsPending = Boolean(
+    fullEmail && "attachmentsPending" in fullEmail && fullEmail.attachmentsPending
+  );
+  const attachmentsStorageBlocked =
+    fullEmail &&
+    "attachmentsUnavailableReason" in fullEmail &&
+    fullEmail.attachmentsUnavailableReason === "storage";
   const attachmentsLoading = Boolean(
-    mail?.id &&
-      fullEmail &&
-      attachmentList.length === 0 &&
-      resendInboundEmailId({
-        resendReceivingId: fullEmail.resendReceivingId,
-        rfcMessageId: fullEmail.rfcMessageId,
-      })
+    mail?.id && fullEmail && attachmentList.length === 0 && attachmentsPending
   );
 
   useEffect(() => {
@@ -145,7 +145,7 @@ export function MailDisplay({
           if (data) setFullEmail(data);
         })
         .catch(() => {});
-      if (tries >= 20) window.clearInterval(timer);
+      if (tries >= 40) window.clearInterval(timer);
     }, 1500);
     return () => window.clearInterval(timer);
   }, [mail?.id, attachmentsLoading]);
@@ -487,6 +487,12 @@ export function MailDisplay({
                 )}
                 {attachmentsLoading && (
                   <p className="px-3 py-1 text-xs text-muted-foreground">Loading attachments…</p>
+                )}
+                {attachmentsStorageBlocked && attachmentList.length === 0 && (
+                  <p className="px-3 py-1 text-xs text-amber-600 dark:text-amber-400">
+                    Attachments are on Resend but file storage is not configured (set BLOB_READ_WRITE_TOKEN
+                    or MinIO on Vercel).
+                  </p>
                 )}
                 <EmailConversationBody
                   bodyText={fullEmail.bodyText}

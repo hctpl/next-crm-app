@@ -14,6 +14,8 @@ import { fetchUploadBuffer } from "@/lib/email/fetch-upload-buffer";
 import { inngest } from "@/inngest/client";
 import { fetchAndPersistEmailAttachments } from "@/lib/email/fetch-email-attachments";
 import { resendInboundEmailId } from "@/lib/email/resend-inbound-id";
+import { listResendInboundAttachmentRows } from "@/lib/email/resend-receiving-attachments";
+import { isFileUploadConfigured } from "@/lib/storage/env";
 import { parseEmailAttachments } from "@/lib/email/attachment-types";
 import { revalidatePath } from "next/cache";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
@@ -122,9 +124,11 @@ export async function getEmail(id: string) {
       void inngest.send({ name: "email/fetch-body", data: { emailId: id } }).catch(() => {});
     }
 
-    const attachmentList = parseEmailAttachments(email.attachments);
+    let attachmentsPending = false;
+    let attachmentsUnavailableReason: string | null = null;
+
     const resendId = resendInboundEmailId(email);
-    if (attachmentList.length === 0 && resendId) {
+    if (parseEmailAttachments(email.attachments).length === 0 && resendId) {
       try {
         const saved = await fetchAndPersistEmailAttachments(id);
         if (saved) {
@@ -136,13 +140,24 @@ export async function getEmail(id: string) {
         }
       } catch (err) {
         console.warn("[getEmail] attachment fetch failed:", err);
-        void inngest.send({ name: "email/fetch-attachments", data: { emailId: id } }).catch(() => {});
-        void inngest
-          .send({
-            name: "email/resend-attachments",
-            data: { emailId: id, resendEmailId: resendId },
-          })
-          .catch(() => {});
+      }
+
+      if (parseEmailAttachments(email.attachments).length === 0) {
+        const resendRows = await listResendInboundAttachmentRows(resendId);
+        if (resendRows.length > 0) {
+          if (!isFileUploadConfigured()) {
+            attachmentsUnavailableReason = "storage";
+          } else {
+            attachmentsPending = true;
+            void inngest.send({ name: "email/fetch-attachments", data: { emailId: id } }).catch(() => {});
+            void inngest
+              .send({
+                name: "email/resend-attachments",
+                data: { emailId: id, resendEmailId: resendId },
+              })
+              .catch(() => {});
+          }
+        }
       }
     }
 
@@ -151,7 +166,11 @@ export async function getEmail(id: string) {
       prismadb.email.update({ where: { id }, data: { isRead: true } }).catch(() => {});
     }
 
-    return serializeDecimals(email);
+    return serializeDecimals({
+      ...email,
+      attachmentsPending,
+      attachmentsUnavailableReason,
+    });
   } catch (error) {
     console.error("[getEmail] Error:", error);
     return null;
