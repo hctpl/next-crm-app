@@ -72,6 +72,21 @@ describe("findResendMailboxesForRecipients", () => {
     expect(matches[0].id).toBe("acc-1");
   });
 
+  it("matches mailbox when Resend delivers to inbound. subdomain", async () => {
+    (prismadb.emailAccount.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: "acc-inbound",
+        userId: "user-ceo",
+        username: "ceo@vensailabs.in",
+        user: { workEmail: "ceo@vensailabs.in", email: "ceo@vensailabs.in" },
+      },
+    ]);
+
+    const matches = await findResendMailboxesForRecipients(["ceo@inbound.vensailabs.in"]);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].id).toBe("acc-inbound");
+  });
+
   it("matches mailbox by user.workEmail and user.email", async () => {
     (prismadb.emailAccount.findMany as jest.Mock).mockResolvedValue([
       {

@@ -1,6 +1,7 @@
 import { EmailFolder, EmailSendProvider } from "@prisma/client";
 import { prismadb } from "@/lib/prisma";
 import { getResendApiKey } from "@/lib/resend";
+import { getOrgEmailDomain } from "@/lib/org-work-email";
 import { inngest } from "@/inngest/client";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
@@ -35,6 +36,17 @@ export function expandAddressAliases(addresses: string[]): string[] {
     if (!email.includes("@")) continue;
     set.add(email);
     set.add(email.replace(/\+[^@]*@/, "@"));
+
+    const at = email.lastIndexOf("@");
+    const local = email.slice(0, at);
+    const domain = email.slice(at + 1);
+    // Resend Receiving often uses inbound.example.com while CRM mailboxes are user@example.com.
+    if (domain.startsWith("inbound.")) {
+      const rootDomain = domain.slice("inbound.".length);
+      const rootAddr = `${local}@${rootDomain}`;
+      set.add(rootAddr);
+      set.add(rootAddr.replace(/\+[^@]*@/, "@"));
+    }
   }
   return Array.from(set);
 }
@@ -148,7 +160,10 @@ export async function findResendMailboxesForRecipients(
     select: accountSelect,
   });
 
-  if (accounts.length === 0 && wantedList.some((addr) => addr.endsWith("@vensailabs.in"))) {
+  const orgDomain = getOrgEmailDomain().toLowerCase();
+  const orgSuffix = `@${orgDomain}`;
+
+  if (accounts.length === 0 && wantedList.some((addr) => addr.endsWith(orgSuffix))) {
     accounts = await prismadb.emailAccount.findMany({
       where: {
         isActive: true,
@@ -197,9 +212,7 @@ export async function findResendMailboxesForRecipients(
   // Fallback: If no direct recipient matched, but at least one recipient address is on vensailabs.in
   // or company domain, route to the primary admin/CEO mailbox so the message is never dropped.
   if (matches.length === 0 && accounts.length > 0) {
-    const hasCompanyDomainRecipient = Array.from(wanted).some((addr) =>
-      addr.endsWith("@vensailabs.in")
-    );
+    const hasCompanyDomainRecipient = Array.from(wanted).some((addr) => addr.endsWith(orgSuffix));
     if (hasCompanyDomainRecipient) {
       const fallbackAccount =
         accounts.find((a) =>
