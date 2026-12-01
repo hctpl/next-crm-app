@@ -3,6 +3,7 @@ import { prismadb } from "@/lib/prisma";
 import { getResendApiKey } from "@/lib/resend";
 import { getOrgEmailDomain } from "@/lib/org-work-email";
 import { inngest } from "@/inngest/client";
+import { parseEmailAttachments } from "@/lib/email/attachment-types";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
 import { revalidatePath } from "next/cache";
@@ -256,9 +257,11 @@ async function storeInboundForMailbox(
   if (existing) {
     const current = await prismadb.email.findUnique({
       where: { id: existing.id },
-      select: { bodyText: true, bodyHtml: true, resendReceivingId: true },
+      select: { bodyText: true, bodyHtml: true, resendReceivingId: true, attachments: true },
     });
     const fillBody = Boolean(current && !current.bodyText && !current.bodyHtml && (payload.text || payload.html));
+    const needsAttachments =
+      current && parseEmailAttachments(current.attachments).length === 0;
     if (fillBody || !current?.resendReceivingId) {
       await prismadb.email.update({
         where: { id: existing.id },
@@ -268,6 +271,15 @@ async function storeInboundForMailbox(
         },
       });
       if (fillBody) await invalidateMailboxCache(account.userId, account.id);
+    }
+    if (needsAttachments) {
+      const resendEmailId = current?.resendReceivingId || payload.id;
+      void inngest
+        .send({
+          name: "email/resend-attachments",
+          data: { emailId: existing.id, resendEmailId },
+        })
+        .catch(() => {});
     }
     await prismadb.emailAccount.update({
       where: { id: account.id },

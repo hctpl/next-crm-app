@@ -18,12 +18,14 @@ interface NavProps {
     variant: "default" | "ghost";
     href: string;
   }[];
+  /** Icon-only rail for a narrow / collapsed mailbox sidebar. */
+  iconOnly?: boolean;
 }
 
-/** Icon-only mailbox nav for the fixed narrow sidebar. */
-export function Nav({ links }: NavProps) {
+/** Mailbox folder links — full labels or compact icon rail. */
+export function Nav({ links, iconOnly = false }: NavProps) {
   return (
-    <nav className="flex flex-col gap-0.5 px-1.5 py-1.5">
+    <nav className="flex flex-col gap-0.5 px-1 py-1">
       {links.map((link) => {
         const active = link.variant === "default";
         const inner = (
@@ -31,22 +33,26 @@ export function Nav({ links }: NavProps) {
             href={link.href}
             prefetch={false}
             className={cn(
-              "relative flex h-9 w-full items-center gap-2 rounded-lg px-2 transition-colors",
-              "justify-center sm:justify-start",
+              "relative flex h-8 w-full items-center gap-1.5 rounded-md px-1.5 transition-colors",
+              iconOnly ? "justify-center px-0" : "justify-center sm:justify-start",
               active
                 ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
                 : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             )}
           >
-            <link.icon className="h-4 w-4 shrink-0" />
-            <span className="hidden min-w-0 flex-1 truncate text-xs font-medium sm:inline">
-              {link.title}
-            </span>
+            <link.icon className="h-3.5 w-3.5 shrink-0" />
+            {!iconOnly && (
+              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-medium sm:inline">
+                {link.title}
+              </span>
+            )}
             {link.label && (
               <span
                 className={cn(
-                  "min-w-[1.125rem] rounded-full px-1 text-[9px] font-bold leading-4 tabular-nums sm:ml-auto",
-                  "absolute -right-0.5 -top-0.5 sm:static",
+                  "min-w-[1rem] rounded-full px-0.5 text-[8px] font-bold leading-4 tabular-nums",
+                  iconOnly
+                    ? "absolute -right-0.5 -top-0.5"
+                    : "absolute -right-0.5 -top-0.5 sm:static sm:ml-auto",
                   active ? "bg-primary-foreground text-primary" : "bg-muted text-muted-foreground"
                 )}
               >

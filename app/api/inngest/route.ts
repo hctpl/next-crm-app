@@ -12,6 +12,7 @@ import { emailLinkCrm } from "@/inngest/functions/emails/link-crm";
 import { emailResendInbound } from "@/inngest/functions/emails/resend-inbound";
 import { emailResendReconcile } from "@/inngest/functions/emails/resend-reconcile";
 import { emailFetchBody } from "@/inngest/functions/emails/fetch-body";
+import { emailFetchAttachments } from "@/inngest/functions/emails/fetch-attachments";
 import { emailResendAttachments } from "@/inngest/functions/emails/resend-attachments";
 import { adminEmployeeWelcomeEmail } from "@/inngest/functions/admin/employee-welcome";
 import { enrichContact } from "@/inngest/functions/enrich-contact";
@@ -55,6 +56,7 @@ export const { GET, POST, PUT } = serve({
     emailResendInbound,
     emailResendReconcile,
     emailFetchBody,
+    emailFetchAttachments,
     emailResendAttachments,
     adminEmployeeWelcomeEmail,
     enrichContact,

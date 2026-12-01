@@ -211,7 +211,16 @@
   }
 
   .app-content-wrap:has([data-emails-shell]) {
-    @apply flex min-h-0 max-w-none flex-1 flex-col overflow-hidden px-2 py-2 sm:px-3 sm:py-2;
+    @apply flex min-h-0 max-w-none flex-1 flex-col overflow-hidden px-1 py-1 sm:px-1.5 sm:py-1;
+  }
+
+  /* Tighter app chrome on the mail workspace so the reading pane gets height. */
+  .group\/sidebar-wrapper:has([data-emails-shell]) header {
+    @apply mb-1 mt-0 h-11 max-h-11 gap-1.5 border-border/40 px-2 sm:px-3;
+  }
+
+  .group\/sidebar-wrapper:has([data-emails-shell]) header .h-9 {
+    @apply h-8 w-8;
   }
 
   .app-content-wrap:has([data-emails-settings]) {
@@ -258,8 +267,8 @@
     isolation: isolate;
     position: relative;
     padding: 0;
-    line-height: 1.55;
-    font-size: clamp(13px, 1.6vw, 15px);
+    line-height: 1.5;
+    font-size: clamp(12px, 1.2vw, 14px);
     word-wrap: break-word;
     overflow-wrap: break-word;
   }

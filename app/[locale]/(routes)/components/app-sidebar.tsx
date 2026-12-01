@@ -6,7 +6,6 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarRail,
   useSidebar,
@@ -198,12 +197,6 @@ export function AppSidebar({
         {/* NavMain component with all enabled module navigation items */}
         <NavMain items={navItems} dict={dict} />
       </SidebarContent>
-
-      <SidebarFooter>
-        <p className="px-2 pb-1 text-center text-[10px] text-muted-foreground">
-          Profile & settings are in the top bar
-        </p>
-      </SidebarFooter>
 
       {/* Rail for toggling sidebar on desktop */}
       <SidebarRail />

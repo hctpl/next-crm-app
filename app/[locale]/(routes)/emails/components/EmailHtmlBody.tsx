@@ -22,7 +22,7 @@ const SHADOW_ROOT_BASE_CSS = `
     word-wrap: break-word;
     overflow-wrap: anywhere;
     box-sizing: border-box;
-    padding: clamp(12px, 2vw, 28px);
+    padding: clamp(8px, 1vw, 14px);
     isolation: isolate;
     position: relative;
     overflow-x: auto;

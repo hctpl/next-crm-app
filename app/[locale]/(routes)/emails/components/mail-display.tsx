@@ -19,8 +19,6 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { FeatureEmailSettingsButton } from "@/components/email/FeatureEmailSettingsButton";
-
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -53,6 +51,7 @@ import { ComposeModal } from "@/app/[locale]/(routes)/emails/components/ComposeM
 import { EmailAttachmentsPanel } from "@/app/[locale]/(routes)/emails/components/EmailAttachmentsPanel";
 import { EmailConversationBody } from "@/app/[locale]/(routes)/emails/components/EmailConversationBody";
 import { parseEmailAttachments } from "@/lib/email/attachment-types";
+import { resendInboundEmailId } from "@/lib/email/fetch-email-attachments";
 import type { getEmail } from "@/actions/emails/messages";
 import { EmailMessageHeader } from "@/app/[locale]/(routes)/emails/components/EmailMessageHeader";
 import type { MailboxView } from "@/lib/email/mailbox-views";
@@ -108,6 +107,17 @@ export function MailDisplay({
     mail?.id && fullEmail && !fullEmail.bodyText && !fullEmail.bodyHtml
   );
 
+  const attachmentList = fullEmail ? parseEmailAttachments(fullEmail.attachments) : [];
+  const attachmentsLoading = Boolean(
+    mail?.id &&
+      fullEmail &&
+      attachmentList.length === 0 &&
+      resendInboundEmailId({
+        resendReceivingId: fullEmail.resendReceivingId,
+        rfcMessageId: fullEmail.rfcMessageId,
+      })
+  );
+
   useEffect(() => {
     if (!mail?.id || !bodyLoading) return;
     let tries = 0;
@@ -123,6 +133,22 @@ export function MailDisplay({
     }, 1500);
     return () => window.clearInterval(timer);
   }, [mail?.id, bodyLoading]);
+
+  useEffect(() => {
+    if (!mail?.id || !attachmentsLoading) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      invalidateEmailDetail(mail.id);
+      fetchEmailDetail(mail.id)
+        .then((data) => {
+          if (data) setFullEmail(data);
+        })
+        .catch(() => {});
+      if (tries >= 20) window.clearInterval(timer);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [mail?.id, attachmentsLoading]);
 
   const composeMail: Mail | null = fullEmail
     ? {
@@ -141,8 +167,6 @@ export function MailDisplay({
         attachments: parseEmailAttachments(fullEmail.attachments),
       }
     : null;
-
-  const attachmentList = fullEmail ? parseEmailAttachments(fullEmail.attachments) : [];
 
   const canCompose = Boolean(composeMail?.fromEmail && mailboxView !== "trash");
 
@@ -164,7 +188,8 @@ export function MailDisplay({
     }
   }
 
-  const iconBtn = "h-8 w-8 rounded-full text-muted-foreground hover:text-foreground";
+  const iconBtn =
+    "h-7 w-7 rounded-md text-muted-foreground hover:bg-muted/50 hover:text-foreground";
 
   const toLabel =
     fullEmail &&
@@ -191,8 +216,8 @@ export function MailDisplay({
           </Button>
         </div>
       ) : null}
-      <div className="order-last flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border/40 bg-background px-2 py-2 sm:px-3 lg:order-none lg:border-b lg:border-t-0">
-        <div className="flex min-w-0 shrink items-center gap-0.5">
+      <div className="order-last flex shrink-0 items-center gap-0.5 overflow-x-auto border-t border-border/40 bg-background px-1.5 py-1 sm:px-2 lg:order-none lg:border-b lg:border-t-0">
+        <div className="flex min-w-0 shrink items-center gap-px">
           {mailboxView === "trash" ? (
             <>
               <Tooltip>
@@ -208,7 +233,7 @@ export function MailDisplay({
                       })
                     }
                   >
-                    <ArchiveRestore className="h-4 w-4" />
+                    <ArchiveRestore className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Restore</TooltipContent>
@@ -224,7 +249,7 @@ export function MailDisplay({
                       runAction(() => deleteEmailPermanent(mail!.id), { remove: true })
                     }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Delete forever</TooltipContent>
@@ -244,7 +269,7 @@ export function MailDisplay({
                     })
                   }
                 >
-                  <ShieldCheck className="h-4 w-4" />
+                  <ShieldCheck className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Not spam</TooltipContent>
@@ -263,7 +288,7 @@ export function MailDisplay({
                     })
                   }
                 >
-                  <ArchiveRestore className="h-4 w-4" />
+                  <ArchiveRestore className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Move to inbox</TooltipContent>
@@ -283,7 +308,7 @@ export function MailDisplay({
                       })
                     }
                   >
-                    <Archive className="h-4 w-4" />
+                    <Archive className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Archive</TooltipContent>
@@ -299,7 +324,7 @@ export function MailDisplay({
                       runAction(() => moveEmailToSpam(mail!.id), { remove: true })
                     }
                   >
-                    <ShieldAlert className="h-4 w-4" />
+                    <ShieldAlert className="h-3.5 w-3.5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Report spam</TooltipContent>
@@ -346,7 +371,7 @@ export function MailDisplay({
                       disabled={!mail || !canCompose}
                       aria-label="Reply with AI"
                     >
-                      <Sparkles className="h-4 w-4" />
+                      <Sparkles className="h-3.5 w-3.5" />
                     </Button>
                   }
                 />
@@ -363,7 +388,7 @@ export function MailDisplay({
             onSent={onSent}
             trigger={
               <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
-                <Reply className="h-4 w-4" />
+                <Reply className="h-3.5 w-3.5" />
               </Button>
             }
           />
@@ -377,7 +402,7 @@ export function MailDisplay({
               onSent={onSent}
               trigger={
                 <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
-                  <ReplyAll className="h-4 w-4" />
+                  <ReplyAll className="h-3.5 w-3.5" />
                 </Button>
               }
             />
@@ -390,7 +415,7 @@ export function MailDisplay({
               onSent={onSent}
               trigger={
                 <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail || !canCompose}>
-                  <Forward className="h-4 w-4" />
+                  <Forward className="h-3.5 w-3.5" />
                 </Button>
               }
             />
@@ -398,7 +423,7 @@ export function MailDisplay({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className={iconBtn} disabled={!mail}>
-                <MoreVertical className="h-4 w-4" />
+                <MoreVertical className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -439,7 +464,6 @@ export function MailDisplay({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <FeatureEmailSettingsButton feature="emails" size="icon" showLabel={false} />
         </div>
       </div>
 
@@ -457,9 +481,12 @@ export function MailDisplay({
                 attachmentCount={attachmentList.length}
                 className="shrink-0"
               />
-              <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-auto overscroll-contain bg-muted/30 dark:bg-muted/15">
+              <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-auto overscroll-contain bg-muted/15 dark:bg-muted/10">
                 {bodyLoading && (
-                  <p className="px-5 py-3 text-sm text-muted-foreground">Loading message body…</p>
+                  <p className="px-3 py-2 text-xs text-muted-foreground">Loading message body…</p>
+                )}
+                {attachmentsLoading && (
+                  <p className="px-3 py-1 text-xs text-muted-foreground">Loading attachments…</p>
                 )}
                 <EmailConversationBody
                   bodyText={fullEmail.bodyText}
@@ -470,7 +497,7 @@ export function MailDisplay({
                   toLabel={toLabel}
                 />
                 {attachmentList.length > 0 && (
-                  <div className="relative mx-auto w-full max-w-3xl px-4 pb-10 sm:px-6">
+                  <div className="relative w-full px-2 pb-5 sm:px-3">
                     <EmailAttachmentsPanel
                       emailId={fullEmail.id}
                       attachments={attachmentList}

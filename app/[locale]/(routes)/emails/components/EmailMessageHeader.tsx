@@ -18,7 +18,7 @@ function formatWhen(sentAt: Date | string | null | undefined) {
   if (!sentAt) return "";
   const d = sentAt instanceof Date ? sentAt : new Date(sentAt);
   if (Number.isNaN(d.getTime())) return "";
-  return format(d, "MMM d · h:mm a");
+  return format(d, "MMM d, h:mm a");
 }
 
 type Props = {
@@ -32,6 +32,7 @@ type Props = {
   className?: string;
 };
 
+/** Compact header — keeps vertical space for the message body. */
 export function EmailMessageHeader({
   subject,
   fromName,
@@ -48,56 +49,48 @@ export function EmailMessageHeader({
   return (
     <header
       className={cn(
-        "relative shrink-0 overflow-hidden border-b border-border/40 bg-background/95 backdrop-blur-md",
+        "shrink-0 border-b border-border/40 bg-background/90 px-3 py-2 sm:px-4",
         className
       )}
     >
-      <div
-        className="h-1 w-full bg-gradient-to-r from-primary via-violet-500 to-primary/40"
-        aria-hidden
-      />
-      <div className="space-y-4 px-5 py-4 sm:px-6 sm:py-5">
-        <div className="flex flex-wrap items-start gap-2 gap-y-2">
-          <h1 className="min-w-0 flex-1 text-lg font-semibold leading-snug tracking-tight text-foreground sm:text-[1.35rem]">
+      <div className="flex items-start gap-2">
+        <Avatar className="mt-0.5 h-8 w-8 shrink-0 border border-border/50">
+          <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
+            {initials(displayName)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h1 className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight text-foreground">
             {subject || "(no subject)"}
           </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {attachmentCount > 0 && (
-              <span className="rounded-full border border-border/60 bg-muted/50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {attachmentCount} file{attachmentCount === 1 ? "" : "s"}
-              </span>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground/90">{displayName}</span>
+            {fromEmail && (
+              <span className="truncate max-w-[min(100%,14rem)]">&lt;{fromEmail}&gt;</span>
             )}
-            {isUnread && (
-              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                Unread
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="flex items-start gap-3.5">
-          <Avatar className="h-11 w-11 shrink-0 border-2 border-background shadow-md ring-2 ring-primary/15">
-            <AvatarFallback className="bg-gradient-to-br from-primary/20 to-violet-500/20 text-xs font-bold text-primary">
-              {initials(displayName)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-semibold text-foreground">{displayName}</span>
-              {fromEmail && (
-                <span className="truncate text-sm text-muted-foreground">&lt;{fromEmail}&gt;</span>
-              )}
-            </div>
             {toLabel && (
-              <p className="text-xs text-muted-foreground">
-                To <span className="text-foreground/80">{toLabel}</span>
-              </p>
+              <span className="truncate">
+                → <span className="text-foreground/75">{toLabel}</span>
+              </span>
             )}
             {when && (
-              <time className="block text-xs text-muted-foreground" dateTime={String(sentAt ?? "")}>
+              <time className="ml-auto shrink-0 tabular-nums" dateTime={String(sentAt ?? "")}>
                 {when}
               </time>
             )}
           </div>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {isUnread && (
+            <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-primary">
+              New
+            </span>
+          )}
+          {attachmentCount > 0 && (
+            <span className="text-[10px] tabular-nums text-muted-foreground">
+              {attachmentCount} attach.
+            </span>
+          )}
         </div>
       </div>
     </header>

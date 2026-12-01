@@ -12,6 +12,11 @@ import { onBehalfFromName } from "@/lib/email/delegation";
 import { resolveMailboxAccess } from "@/lib/email/mailbox-access";
 import { fetchUploadBuffer } from "@/lib/email/fetch-upload-buffer";
 import { inngest } from "@/inngest/client";
+import {
+  fetchAndPersistEmailAttachments,
+  resendInboundEmailId,
+} from "@/lib/email/fetch-email-attachments";
+import { parseEmailAttachments } from "@/lib/email/attachment-types";
 import { revalidatePath } from "next/cache";
 import { invalidateMailboxCache } from "@/lib/email/mailbox-cache";
 import { getDelegateUserIdsForAccount } from "@/lib/email/delegate-storage";
@@ -109,6 +114,7 @@ export async function getEmail(id: string) {
         bodyHtml: true,
         attachments: true,
         imapUid: true,
+        resendReceivingId: true,
       },
     });
     if (!email) throw new Error("Not found");
@@ -116,6 +122,30 @@ export async function getEmail(id: string) {
 
     if (!email.bodyText && !email.bodyHtml) {
       void inngest.send({ name: "email/fetch-body", data: { emailId: id } }).catch(() => {});
+    }
+
+    const attachmentList = parseEmailAttachments(email.attachments);
+    const resendId = resendInboundEmailId(email);
+    if (attachmentList.length === 0 && resendId) {
+      try {
+        const saved = await fetchAndPersistEmailAttachments(id);
+        if (saved) {
+          const updated = await prismadb.email.findFirst({
+            where: { id },
+            select: { attachments: true },
+          });
+          if (updated) email.attachments = updated.attachments;
+        }
+      } catch (err) {
+        console.warn("[getEmail] attachment fetch failed:", err);
+        void inngest.send({ name: "email/fetch-attachments", data: { emailId: id } }).catch(() => {});
+        void inngest
+          .send({
+            name: "email/resend-attachments",
+            data: { emailId: id, resendEmailId: resendId },
+          })
+          .catch(() => {});
+      }
     }
 
     // Mark as read (fire-and-forget)

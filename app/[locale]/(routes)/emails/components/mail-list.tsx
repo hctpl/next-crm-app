@@ -113,7 +113,7 @@ export function MailList({
               role="button"
               tabIndex={0}
               className={cn(
-                "flex items-start gap-3 border-b border-border/40 px-3 py-3 text-left text-sm transition-colors active:bg-muted/60 lg:gap-2 lg:rounded-lg lg:border lg:border-transparent lg:px-2.5 lg:py-2.5",
+                "flex items-start gap-2 border-b border-border/40 px-2 py-2 text-left text-sm transition-colors active:bg-muted/60 lg:gap-1.5 lg:rounded-md lg:border lg:border-transparent lg:px-2 lg:py-1.5",
                 mail.selected === item.id && "bg-primary/[0.06] lg:border-primary/20 lg:shadow-sm",
                 !item.isRead && mail.selected !== item.id && "bg-background"
               )}
