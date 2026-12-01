@@ -41,8 +41,8 @@ export function EmailConversationBody({
   return (
     <EmailReadCanvas className="pb-4">
       <EmailBodyCard>
-        <div className="px-5 py-5 sm:px-8 sm:py-6">
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/95">
+        <div className="px-3 py-3 sm:px-4 sm:py-4">
+          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/95">
             {plain}
           </p>
         </div>

@@ -1,6 +1,18 @@
 "use client";
 import * as React from "react";
-import { Archive, Inbox, PenLine, RefreshCw, Send, Settings, ShieldAlert, Star, Trash2 } from "lucide-react";
+import {
+  Archive,
+  Inbox,
+  PanelLeft,
+  PanelLeftClose,
+  PenLine,
+  RefreshCw,
+  Send,
+  Settings,
+  ShieldAlert,
+  Star,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -60,10 +72,35 @@ export function MailComponent({
   page,
   totalPages,
   total,
-  defaultLayout = [38, 62],
+  defaultLayout = [26, 74],
 }: MailProps) {
   const LIST_PANEL_ID = "mail-list";
   const READ_PANEL_ID = "mail-read";
+  const MAIL_NAV_COOKIE = "mail-nav-collapsed";
+
+  const [mailboxNavCollapsed, setMailboxNavCollapsed] = React.useState(true);
+
+  React.useEffect(() => {
+    try {
+      const stored = localStorage.getItem(MAIL_NAV_COOKIE);
+      if (stored === "0") setMailboxNavCollapsed(false);
+      else if (stored === "1") setMailboxNavCollapsed(true);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleMailboxNav = React.useCallback(() => {
+    setMailboxNavCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(MAIL_NAV_COOKIE, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = React.useState(false);
@@ -485,8 +522,8 @@ export function MailComponent({
           </Link>
         ))}
       </div>
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/30 px-3 py-2 sm:px-4 lg:py-2.5">
-        <h2 className="hidden text-sm font-semibold tracking-tight lg:block">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border/30 px-2 py-1.5 sm:px-3">
+        <h2 className="hidden text-xs font-semibold tracking-tight lg:block">
           {MAILBOX_VIEW_LABELS[mailboxView]}
         </h2>
         {activeAccountId && (
@@ -522,7 +559,7 @@ export function MailComponent({
           </Tabs>
         )}
       </div>
-      <div className="shrink-0 px-3 pb-2 pt-2">
+      <div className="shrink-0 px-2 pb-1.5 pt-1.5">
         <MailSearchBar />
       </div>
       {selectedIds.length > 0 && (
@@ -593,17 +630,49 @@ export function MailComponent({
   return (
     <TooltipProvider delayDuration={0}>
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex h-full min-h-0 w-full max-w-full min-w-0 flex-1 overflow-hidden bg-card max-lg:rounded-none max-lg:border-0 lg:rounded-xl lg:border lg:border-border/60 lg:shadow-sm">
-        <aside className="hidden w-44 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-border/40 bg-muted/30 lg:flex">
-          <div className="space-y-1 p-2">
-            <p className="hidden px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:block">
-              {accounts.length > 1 ? "View as" : "Mailbox"}
-            </p>
-            <AccountSwitcher accounts={accounts} activeAccountId={activeAccountId} />
+      <div className="flex h-full min-h-0 w-full max-w-full min-w-0 flex-1 overflow-hidden bg-card max-lg:rounded-none max-lg:border-0 lg:rounded-lg lg:border lg:border-border/50">
+        <aside
+          className={cn(
+            "hidden shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-border/40 bg-muted/20 transition-[width] duration-200 lg:flex",
+            mailboxNavCollapsed ? "w-[3.15rem]" : "w-[10.5rem]"
+          )}
+        >
+          <div className="flex items-center gap-1 border-b border-border/30 p-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground"
+              onClick={toggleMailboxNav}
+              aria-label={mailboxNavCollapsed ? "Expand mailbox menu" : "Collapse mailbox menu"}
+              title={mailboxNavCollapsed ? "Expand mailbox menu" : "Collapse mailbox menu"}
+            >
+              {mailboxNavCollapsed ? (
+                <PanelLeft className="h-3.5 w-3.5" />
+              ) : (
+                <PanelLeftClose className="h-3.5 w-3.5" />
+              )}
+            </Button>
+            {!mailboxNavCollapsed && (
+              <p className="min-w-0 flex-1 truncate px-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                {accounts.length > 1 ? "Mailbox" : "Folders"}
+              </p>
+            )}
           </div>
-          <Separator className="opacity-50" />
+          <div className={cn("p-1", mailboxNavCollapsed && "px-0.5")}>
+            {mailboxNavCollapsed ? (
+              <div
+                className="mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-muted/60 text-[10px] font-bold text-primary"
+                title={activeMailboxAddress}
+              >
+                {(activeMailboxAddress[0] ?? "M").toUpperCase()}
+              </div>
+            ) : (
+              <AccountSwitcher accounts={accounts} activeAccountId={activeAccountId} />
+            )}
+          </div>
           {activeAccountId && (
-            <div className="p-2">
+            <div className={cn("px-1 pb-1", mailboxNavCollapsed && "flex justify-center")}>
               <ComposeModal
                 accountId={activeAccountId}
                 accounts={accounts}
@@ -611,28 +680,34 @@ export function MailComponent({
                 onSent={handleSentMail}
                 trigger={
                   <Button
-                    size="sm"
-                    className="h-9 w-full gap-2 rounded-lg shadow-sm sm:px-3"
+                    size={mailboxNavCollapsed ? "icon" : "sm"}
+                    className={cn(
+                      "shadow-sm",
+                      mailboxNavCollapsed ? "h-8 w-8 rounded-md" : "h-8 w-full gap-1.5 rounded-md text-xs"
+                    )}
                     aria-label="Compose"
                   >
-                    <PenLine className="h-4 w-4 shrink-0" />
-                    <span className="hidden truncate text-xs sm:inline">Compose</span>
+                    <PenLine className="h-3.5 w-3.5 shrink-0" />
+                    {!mailboxNavCollapsed && <span className="truncate">Compose</span>}
                   </Button>
                 }
               />
             </div>
           )}
-          <Nav links={navLinks} />
-          <div className="mt-auto border-t border-border/40 p-2">
+          <Nav links={navLinks} iconOnly={mailboxNavCollapsed} />
+          <div className="mt-auto border-t border-border/40 p-1">
             <Button
               asChild
               variant="ghost"
-              size="sm"
-              className="h-8 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              size={mailboxNavCollapsed ? "icon" : "sm"}
+              className={cn(
+                "text-muted-foreground hover:text-foreground",
+                mailboxNavCollapsed ? "mx-auto h-8 w-8" : "h-8 w-full justify-start gap-1.5 px-2 text-[11px]"
+              )}
             >
-              <Link href="/profile">
-                <Settings className="h-4 w-4 shrink-0" />
-                <span className="truncate">Email settings</span>
+              <Link href="/profile" title="Email settings">
+                <Settings className="h-3.5 w-3.5 shrink-0" />
+                {!mailboxNavCollapsed && <span className="truncate">Email settings</span>}
               </Link>
             </Button>
           </div>
@@ -673,8 +748,8 @@ export function MailComponent({
         <ResizablePanel
           id={LIST_PANEL_ID}
           defaultSize={`${defaultLayout[0]}%`}
-          minSize="22%"
-          maxSize="52%"
+          minSize="18%"
+          maxSize="42%"
           className="min-h-0 min-w-0 overflow-hidden border-r border-border/40 bg-background"
         >
           <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden">{listPane}</div>

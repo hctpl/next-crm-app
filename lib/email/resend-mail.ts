@@ -1,4 +1,5 @@
 import resendHelper from "@/lib/resend";
+import { getOrgEmailDomain } from "@/lib/org-work-email";
 
 export type ResendSendPayload = {
   fromEmail: string;
@@ -43,12 +44,14 @@ function resendVerifiedSendingDomains(): Set<string> {
   const envFrom = process.env.RESEND_FROM_EMAIL?.trim();
   const envDomain = envFrom ? emailDomain(envFrom) : null;
   if (envDomain) fromEnv.push(envDomain);
+  const orgDomain = getOrgEmailDomain();
+  if (orgDomain && orgDomain !== "example.com") fromEnv.push(orgDomain);
   return new Set(fromEnv);
 }
 
 /**
- * Mailbox usernames are often @hctpl.net while Resend only has vensailabs.in verified.
- * Uses RESEND_FROM_EMAIL for the From header and keeps the mailbox on Reply-To.
+ * When the mailbox domain is not verified in Resend, uses RESEND_FROM_EMAIL as From
+ * and keeps the mailbox on Reply-To so replies still reach the right inbox.
  */
 export function resolveResendFromIdentity(mailboxFrom: string): {
   fromEmail: string;

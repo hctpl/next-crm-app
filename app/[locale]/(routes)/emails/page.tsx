@@ -82,7 +82,7 @@ async function EmailMailbox({
   const layoutMail = cookieStore.get("react-resizable-panels:layout:mail");
   const layoutLegacy = cookieStore.get("react-resizable-panels:layout");
 
-  const FALLBACK_LAYOUT = [38, 62];
+  const FALLBACK_LAYOUT = [26, 74];
   let validatedLayout: number[] | undefined;
 
   const rawLayout = layoutMail?.value ?? layoutLegacy?.value;
@@ -118,6 +118,8 @@ async function EmailMailbox({
     } catch {
       validatedLayout = FALLBACK_LAYOUT;
     }
+  } else {
+    validatedLayout = FALLBACK_LAYOUT;
   }
 
   if (!connectedAccounts || connectedAccounts.length === 0) {
